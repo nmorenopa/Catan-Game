@@ -1,0 +1,10 @@
+# Server and API
+fastapi
+uvicorn[standard]
+
+# Testing
+pytest
+httpx          # required by FastAPI's TestClient
+
+# Tests only: cross-check our own graph algorithms
+networkx
