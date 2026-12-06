@@ -1,5 +1,6 @@
 from fastapi import APIRouter
-from schemas import PutSettlement
+
+from api.schemas import PutSettlement
 
 router = APIRouter(prefix="/api", tags=["games"])
 
