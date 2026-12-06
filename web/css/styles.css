@@ -1,0 +1,346 @@
+/*
+  Catan Discreto - base styles (B1)
+
+  Visual idea: an island chart. A flat deep-sea board panel, resource-coloured land,
+  and graph nodes (vertices) on top. System fonts only.
+*/
+
+/* ---------- Design tokens ---------- */
+:root {
+  /*
+    Resources. The names match the JSON contract, so JS can use
+    `var(--color-${resource})` directly.
+
+    Text on each colour (WCAG contrast):
+      ink  (#12292F): wool 9.8, grain 7.3, desert 9.4
+      white (#FFF)  : brick 5.4, lumber 10.4, ore 4.4 (use bold or large text on ore)
+    The five resources plus desert stay apart for the common kinds of colour blindness
+    (CIEDE2000 >= 7.5 between any pair), so board.js can rely on colour alone if needed.
+  */
+  --color-brick: #B4472E;
+  --color-lumber: #17492B;
+  --color-wool: #B8DC72;
+  --color-grain: #E8A91F;
+  --color-ore: #6B7A8F;
+  --color-desert: #DCCB9C;
+
+  /* Players. Far from every resource colour and from the sea; used by .vertex.owned. */
+  --color-player-0: #7B2FBE;
+  --color-player-1: #19D3F3;
+
+  /* Scene */
+  --color-sea: #17414C;
+  --color-sea-hover: #1F5663;
+  --color-foam: #EAF0EC;
+  --color-ink: #12292F;
+  --color-paper: #FFFFFF;
+  --color-highlight: #FFE27A;
+  --color-error: #A32018;
+  --color-error-tint: #FBE6E2;
+  --color-line: #CBD8D2;
+  --color-slot: #7F969D;
+
+  /*
+    Ore on sea is only 2.5:1, below the 3:1 a graphic needs, so every hex
+    gets a light border (see .hex).
+  */
+  --color-hex-edge: var(--color-foam);
+
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --space: clamp(0.75rem, 2.2vw, 1.5rem);
+  --vh: 100vh;
+}
+
+@supports (height: 100dvh) {
+  :root { --vh: 100dvh; }
+}
+
+/* ---------- Base ---------- */
+*, *::before, *::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: var(--vh);
+  background: var(--color-foam);
+  color: var(--color-ink);
+  font: 1rem/1.5 var(--font-ui);
+  -webkit-text-size-adjust: 100%;
+}
+
+/* ---------- Layout ---------- */
+/*
+  One composition: the board plus a single panel (title, button, turn, messages).
+  Narrow screens: the panel wrapper disappears (display: contents) so its parts sit
+  around the board: title and button on top, status below. The board fills the width
+  but never grows taller than the screen, so it is always fully visible.
+*/
+.app {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "header toolbar"
+    "board  board"
+    "status status";
+  align-items: center;
+  gap: var(--space);
+  width: min(100%, calc(max(18rem, var(--vh) - 12rem) + 2 * var(--space)));
+  margin-inline: auto;
+  padding: var(--space);
+}
+
+.panel       { display: contents; }
+.app-header  { grid-area: header; }
+.toolbar     { grid-area: toolbar; }
+.stage       { grid-area: board; }
+.status      { grid-area: status; }
+
+.app-title {
+  margin: 0;
+  color: var(--color-sea);
+  font-family: var(--font-display);
+  font-size: clamp(1.6rem, 1.1rem + 2.4vw, 2.6rem);
+  font-weight: 700;
+  line-height: 1.05;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+/* ---------- Controls ---------- */
+.btn {
+  min-height: 2.75rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: var(--color-sea);
+  color: var(--color-paper);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.08s ease;
+}
+
+.btn:hover {
+  background: var(--color-sea-hover);
+}
+
+.btn:active {
+  transform: translateY(1px);
+}
+
+.btn:focus-visible {
+  outline: 3px solid var(--color-sea);
+  outline-offset: 3px;
+}
+
+/* ---------- Board ---------- */
+#board {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border-radius: 1rem;
+  background: var(--color-sea);
+  touch-action: manipulation;
+  user-select: none;
+}
+
+/* Land. Set the resource with `fill: var(--color-<resource>)`; the default is desert. */
+.hex {
+  fill: var(--color-desert);
+  stroke: var(--color-hex-edge);
+  stroke-width: 0.05;
+  stroke-linejoin: round;
+}
+
+/* Graph nodes. Unowned vertices invite a click; owned ones show their player. */
+.vertex {
+  fill: var(--color-paper);
+  stroke: var(--color-ink);
+  stroke-width: 0.05;
+  cursor: pointer;
+  transform-box: fill-box;
+  transform-origin: center;
+  transition: transform 0.12s ease-out, fill 0.12s ease-out;
+}
+
+.vertex:hover,
+.vertex:focus-visible {
+  transform: scale(1.6);
+}
+
+.vertex:not(.owned):hover,
+.vertex:not(.owned):focus-visible {
+  fill: var(--color-highlight);
+}
+
+.vertex:focus-visible {
+  outline: none;
+  stroke-width: 0.09;
+}
+
+.vertex.owned {
+  fill: var(--player-color, var(--color-ink));
+  stroke: var(--color-paper);
+  stroke-width: 0.07;
+}
+
+/* Put a player class on an element to give it that player's colour. */
+.player-0 { --player-color: var(--color-player-0); }
+.player-1 { --player-color: var(--color-player-1); }
+
+/* ---------- Status: turn and messages ---------- */
+/*
+  Both strips keep a dashed frame while empty, so the panel already looks complete
+  before the game starts. The frame turns solid once there is something inside.
+*/
+.status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+#current-player {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  min-height: 3rem;
+  margin: 0;
+  padding: 0.45rem 0.9rem 0.45rem 0.75rem;
+  border: 2px solid var(--color-sea);
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+  font-weight: 600;
+}
+
+/* Player dot: ink ring so light colours (cyan) stay visible on a pale background. */
+#current-player::before {
+  content: "";
+  flex: none;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 50%;
+  background: var(--player-color, var(--color-ink));
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+/* Empty turn strip: dashed frame and an empty node where the player dot will go. */
+#current-player:empty {
+  border-style: dashed;
+  border-color: var(--color-slot);
+  background: transparent;
+}
+
+#current-player:empty::before {
+  background: transparent;
+  box-shadow: none;
+  border: 2px dashed var(--color-slot);
+}
+
+#messages {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-height: 5.5rem;
+  padding: 0.5rem;
+  border: 2px solid var(--color-line);
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+}
+
+#messages:empty {
+  border: 2px dashed var(--color-slot);
+  background: transparent;
+}
+
+.message,
+.message-error {
+  margin: 0;
+  padding: 0.7rem 0.9rem;
+  border-left: 0.3rem solid var(--color-sea);
+  border-radius: 0.25rem 0.6rem 0.6rem 0.25rem;
+  background: var(--color-foam);
+  animation: message-in 0.18s ease-out;
+}
+
+.message-error {
+  border-left-color: var(--color-error);
+  background: var(--color-error-tint);
+}
+
+@keyframes message-in {
+  from {
+    opacity: 0;
+    transform: translateY(-0.25rem);
+  }
+}
+
+/* ---------- Wide screens ---------- */
+/*
+  The board and the panel form one block: same height, centred together. The panel is
+  a framed card (title, button, then the turn and messages strips) that fills the
+  height of the board, so there is no loose space around either one.
+*/
+@media (min-width: 40rem) and (min-aspect-ratio: 6/5) {
+  :root {
+    --panel-width: clamp(15rem, 26vw, 21rem);
+    --board-size: max(
+      18rem,
+      min(calc(var(--vh) - 2 * var(--space)), calc(100vw - var(--panel-width) - 3 * var(--space)))
+    );
+  }
+
+  .app {
+    grid-template-columns: var(--board-size) var(--panel-width);
+    grid-template-areas: "board panel";
+    align-items: stretch;
+    align-content: center;
+    justify-content: center;
+    width: 100%;
+    min-height: var(--vh);
+  }
+
+  .panel {
+    grid-area: panel;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space);
+    min-height: 0;
+    padding: calc(var(--space) * 1.1);
+    border: 2px solid var(--color-sea);
+    border-radius: 1rem;
+    background: var(--color-paper);
+  }
+
+  .app-title {
+    font-size: clamp(2.4rem, 1.4rem + 2vw, 3.4rem);
+  }
+
+  .toolbar .btn {
+    width: 100%;
+  }
+
+  /* The status block takes the rest of the panel; the messages strip grows with it. */
+  .status {
+    flex: 1;
+    min-height: 0;
+    padding-top: var(--space);
+    border-top: 2px solid var(--color-line);
+  }
+
+  #messages {
+    flex: 1 1 0;
+    overflow-y: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
