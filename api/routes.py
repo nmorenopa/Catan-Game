@@ -21,7 +21,7 @@ def get_game(game_id: str, algorithm: str | None = None) -> dict[str,str | None]
     }
 
 
-@router.post("/games/{game_id}/settlement")
+@router.post("/games/{game_id}/settlements")
 def put_settlement(game_id: str, element: PutSettlement)-> dict[str, str | PutSettlement]:
     return {
       "game_id": game_id,

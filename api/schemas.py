@@ -5,7 +5,7 @@ from pydantic import BaseModel
 
 class Hexagon(BaseModel):
     id: str
-    resource: Literal["mountains","forest","pasture","fields","hills","desert"]
+    resource: Literal["brick", "lumber", "wool", "grain", "ore", "desert"]
     number: int | None
     x: float
     y: float

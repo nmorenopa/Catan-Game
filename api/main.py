@@ -11,4 +11,4 @@ WEB_DIR = BASE_DIR / "web"
 app = FastAPI(title="Catan API")
 app.include_router(router)
 
-app.mount("/", StaticFiles(directory= WEB_DIR, html = True), name = "web")
+app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name = "web")
