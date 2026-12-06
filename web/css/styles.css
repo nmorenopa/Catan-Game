@@ -37,6 +37,7 @@
   --color-highlight: #FFE27A;
   --color-error: #A32018;
   --color-error-tint: #FBE6E2;
+  --color-number-frequent: #B3202A; /* 6.6:1 on the white token */
   --color-line: #CBD8D2;
   --color-slot: #7F969D;
 
@@ -154,6 +155,35 @@ body {
   stroke: var(--color-hex-edge);
   stroke-width: 0.05;
   stroke-linejoin: round;
+}
+
+/*
+  Number tokens: a light disc, so every number reads the same on any resource
+  (white on ore would only reach 4.4:1). Sizes are in hex units, like board.js.
+*/
+.token {
+  pointer-events: none;
+}
+
+.token-disc {
+  fill: var(--color-paper);
+  stroke: var(--color-ink);
+  stroke-width: 0.03;
+}
+
+.token-number {
+  fill: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 0.4px;
+  font-weight: 700;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* 6 and 8, the most likely rolls after 7: red and larger, as in the real game. */
+.token.frequent .token-number {
+  fill: var(--color-number-frequent);
+  font-size: 0.46px;
 }
 
 /* Graph nodes. Unowned vertices invite a click; owned ones show their player. */
