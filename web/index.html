@@ -1,11 +1,43 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Document</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Catan</title>
+  <!-- Empty icon: stops the browser from requesting /favicon.ico (404 in the console). -->
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-  <h1>Hola</h1>
+  <div class="app">
+    <!--
+      One panel next to the board: title, button, turn and messages.
+      On narrow screens it is split around the board (see styles.css).
+    -->
+    <div class="panel">
+      <header class="app-header">
+        <h1 class="app-title">Catan</h1>
+      </header>
+
+      <div class="toolbar">
+        <button id="new-game-btn" class="btn" type="button">Nueva partida</button>
+      </div>
+
+      <div class="status">
+        <p id="current-player"></p>
+        <div id="messages" aria-live="polite"></div>
+      </div>
+    </div>
+
+    <main class="stage">
+      <!--
+        The board is a square viewBox centred on (0, 0): game/ sends x, y in these units
+        and the web only scales and draws. board.js draws inside #board-layer (B3).
+      -->
+      <svg id="board" viewBox="-6 -6 12 12" role="group" aria-label="Tablero">
+        <g id="board-layer"></g>
+      </svg>
+    </main>
+  </div>
 </body>
 </html>
