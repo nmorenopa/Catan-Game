@@ -63,7 +63,7 @@ def build_game_state(game_id: str) -> GameState:
       Vertex(
         id=(DIRECTIONS[k] + DIRECTIONS[(k+1)%6]).to_id(),
         x=round(cos(radians(60*k + 30)), 3),
-        y=round(sin(radians(60*k + 30)),3),
+        y=round(-sin(radians(60*k + 30)), 3),
         owner=None
       )
       for k in range(6)
@@ -71,15 +71,15 @@ def build_game_state(game_id: str) -> GameState:
     
     edges = [
       Edge(
-        id = f"{vertices[k].id}|{vertices [(k+1) % 6].id}",
-        a = vertices[k].id,
-        b = vertices [(k+1) % 6].id,
-        owner = None
+        id=f"{vertices[k].id}|{vertices [(k+1) % 6].id}",
+        a=vertices[k].id,
+        b=vertices[(k+1)%6].id,
+        owner=None
       )
       for k in range(6)
     ]
     
-    players = [Player(id = i) for i in range(2)]
+    players = [Player(id=i) for i in range(2)]
     
     current_player = 0
     
