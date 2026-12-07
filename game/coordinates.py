@@ -7,6 +7,7 @@ Every hex is a point of the set
 a plane inside the integer lattice Z^3.
 """
 
+import math
 from dataclasses import dataclass
 
 
@@ -68,3 +69,8 @@ def distance(a: Cube, b: Cube) -> int:
     """Hex-grid distance d(a, b) = max(|q - q'|, |r - r'|, |s - s'|)."""
     diff = a - b
     return max(abs(diff.q), abs(diff.r), abs(diff.s))
+
+
+def to_pixel(c: Cube) -> tuple[float, float]:
+    """Drawing position (x, y) = (sqrt(3) * (q + r/2), 3r/2), for hexes of size 1."""
+    return math.sqrt(3) * (c.q + c.r / 2), 1.5 * c.r
