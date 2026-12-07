@@ -1,6 +1,8 @@
 """The game board, built from sets of hexes."""
 
-from game.coordinates import ORIGIN, Cube, distance, neighbor
+from collections.abc import Mapping
+
+from game.coordinates import ORIGIN, Cube, distance, neighbor, to_pixel
 from game.equivalence import quotient
 
 STANDARD_RADIUS = 2
@@ -72,3 +74,50 @@ class Board:
         if v not in self._neighbors:
             raise ValueError(f"{v.to_id()} is not a vertex of this board")
         return self._neighbors[v]
+
+    def to_dict(
+        self,
+        resources: Mapping[Cube, str] | None = None,
+        numbers: Mapping[Cube, int] | None = None,
+        settlements: Mapping[Cube, int] | None = None,
+    ) -> dict[str, list[dict[str, object]]]:
+        """The board in the shape of the JSON contract: "hexes", "vertices" and "edges".
+
+        resources and numbers give each hex its terrain and token; a hex with no
+        resource is "desert" (until resources.py deals the terrain). settlements
+        maps a vertex to the player that owns it. Roads do not exist yet, so every
+        edge has owner None.
+        """
+        resources = resources or {}
+        numbers = numbers or {}
+        settlements = settlements or {}
+
+        hexes = []
+        for h in self.hexes:
+            x, y = to_pixel(h)
+            hexes.append({
+                "id": h.to_id(),
+                "resource": resources.get(h, "desert"),
+                "number": numbers.get(h),
+                "x": x,
+                "y": y,
+            })
+
+        vertices = []
+        for v in self.vertices:
+            # v is the sum of its three hexes and to_pixel is linear, so
+            # to_pixel(v) / 3 is the average of their centers: the corner.
+            x, y = to_pixel(v)
+            vertices.append({"id": v.to_id(), "x": x / 3, "y": y / 3, "owner": settlements.get(v)})
+
+        edges = []
+        for edge in self.edges:
+            a, b = sorted(edge)
+            edges.append({
+                "id": f"{a.to_id()}|{b.to_id()}",
+                "a": a.to_id(),
+                "b": b.to_id(),
+                "owner": None,
+            })
+
+        return {"hexes": hexes, "vertices": vertices, "edges": edges}
