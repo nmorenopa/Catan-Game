@@ -3,7 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Catan</title>
+  <!-- Every visible text comes from js/texts.js; main.js writes it on load. -->
+  <title></title>
   <!-- Empty icon: stops the browser from requesting /favicon.ico (404 in the console). -->
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="css/styles.css">
@@ -16,11 +17,11 @@
     -->
     <div class="panel">
       <header class="app-header">
-        <h1 class="app-title">Catan</h1>
+        <h1 class="app-title"></h1>
       </header>
 
       <div class="toolbar">
-        <button id="new-game-btn" class="btn" type="button">Nueva partida</button>
+        <button id="new-game-btn" class="btn" type="button"></button>
       </div>
 
       <div class="status">
@@ -31,16 +32,19 @@
 
     <main class="stage">
       <!--
-        The board is a square viewBox centred on (0, 0): game/ sends x, y in these units
-        and the web only scales and draws. board.js draws inside #board-layer (B3).
+        game/ sends x, y and the web only scales and draws: board.js draws inside
+        #board-layer and fits the viewBox to the board it receives.
       -->
-      <svg id="board" viewBox="-6 -6 12 12" role="group" aria-label="Tablero">
+      <svg id="board" viewBox="-6 -6 12 12" role="group">
         <g id="board-layer"></g>
       </svg>
     </main>
   </div>
 
+  <script src="js/texts.js"></script>
+  <script src="js/api.js"></script>
   <script src="js/sample-game.js"></script>
   <script src="js/board.js"></script>
+  <script src="js/main.js"></script>
 </body>
 </html>

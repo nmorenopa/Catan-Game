@@ -1,0 +1,86 @@
+/*
+  The only door to the server (B2): no other file calls fetch.
+
+  Every function resolves with the JSON of a 2xx response and rejects with an ApiError.
+*/
+
+// Empty while FastAPI serves this page (local). In the future: the URL of the server,
+// or the Pyodide mode for GitHub Pages.
+const API_BASE = "";
+
+class ApiError extends Error {
+  /**
+   * @param {number} status HTTP status, or 0 if the server did not answer.
+   * @param {string[]} codes English error codes, never empty. texts.js translates them.
+   */
+  constructor(status, codes) {
+    super(`API error ${status}: ${codes.join(", ")}`);
+    this.name = "ApiError";
+    this.status = status;
+    this.codes = codes;
+  }
+}
+
+/** Creates a game and resolves with its state. */
+async function createGame() {
+  return request("/api/games", { method: "POST" });
+}
+
+/** Resolves with the state of an existing game. */
+async function getGame(gameId) {
+  return request(`/api/games/${encodeURIComponent(gameId)}`);
+}
+
+/** Asks to place a settlement of `player` on the vertex with id `vertex` (used by B4). */
+async function placeSettlement(gameId, player, vertex) {
+  return request(`/api/games/${encodeURIComponent(gameId)}/settlements`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ player, vertex }),
+  });
+}
+
+/** Spanish messages for a list of error codes. Unknown codes share the generic one. */
+function errorMessages(codes) {
+  const messages = codes.map((code) =>
+    Object.hasOwn(TEXTS.errors, code) ? TEXTS.errors[code] : TEXTS.errors.UNKNOWN_ERROR,
+  );
+  return [...new Set(messages)];
+}
+
+async function request(path, options) {
+  let response;
+  let text;
+  try {
+    response = await fetch(API_BASE + path, options);
+    text = await response.text();
+  } catch {
+    throw new ApiError(0, ["NETWORK_ERROR"]);
+  }
+
+  let body = null;
+  try {
+    if (text !== "") {
+      body = JSON.parse(text);
+    }
+  } catch {
+    throw new ApiError(response.status, ["UNKNOWN_ERROR"]);
+  }
+
+  if (response.ok) {
+    return body;
+  }
+  throw new ApiError(response.status, errorCodes(body));
+}
+
+/**
+ * The codes in an error body: `detail` is one code (text) or a list of codes. Anything
+ * else, like the list of objects FastAPI sends for a malformed request, is unknown.
+ */
+function errorCodes(body) {
+  const detail = body?.detail;
+  const codes = typeof detail === "string" ? [detail] : detail;
+  const isCodeList =
+    Array.isArray(codes) && codes.length > 0 && codes.every((code) => typeof code === "string");
+  return isCodeList ? codes : ["UNKNOWN_ERROR"];
+}

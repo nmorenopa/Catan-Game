@@ -137,6 +137,12 @@ body {
   outline-offset: 3px;
 }
 
+/* While a request is running (main.js). */
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
 /* ---------- Board ---------- */
 #board {
   display: block;

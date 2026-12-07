@@ -150,6 +150,3 @@ function svgElement(tag, attributes, text) {
 function round(value) {
   return Math.round(value * 10000) / 10000;
 }
-
-// Temporary (B3): draw the sample board on load. B2 replaces this with the API response.
-document.addEventListener("DOMContentLoaded", () => renderBoard(SAMPLE_GAME));
