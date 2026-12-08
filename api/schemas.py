@@ -35,7 +35,7 @@ class GameState(BaseModel):
     vertices: list[Vertex]
     edges: list[Edge]
     players: list[Player]
-    current_player: int
+    current_player: int | None  # None once the initial phase is over
 
 
 class PutSettlement(BaseModel):
