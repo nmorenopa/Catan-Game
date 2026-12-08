@@ -1,3 +1,5 @@
+from collections import Counter
+
 import pytest
 
 from game.board import Board
@@ -23,6 +25,27 @@ def _far_vertices(board, count):
         if len(chosen) == count:
             return chosen
     raise AssertionError("not enough spaced vertices")
+
+
+def test_new_game_deals_the_six_resources(board):
+    game = Game(board, seed=1)
+    assert set(game.resources) == set(board.hexes)
+    assert Counter(game.resources.values()) == {
+        "lumber": 4, "wool": 4, "grain": 4, "brick": 3, "ore": 3, "desert": 1,
+    }
+    desert = next(h for h, resource in game.resources.items() if resource == "desert")
+    assert set(game.numbers) == set(board.hexes) - {desert}
+
+
+def test_same_seed_gives_the_same_board(board):
+    first, second = Game(board, seed=7), Game(board, seed=7)
+    assert first.resources == second.resources
+    assert first.numbers == second.numbers
+
+
+def test_games_without_a_seed_differ(board):
+    deals = {tuple(sorted(Game(board).resources.items())) for _ in range(5)}
+    assert len(deals) > 1
 
 
 def test_turn_order_two_players(board):
