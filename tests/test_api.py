@@ -1,3 +1,5 @@
+from collections import Counter
+
 from fastapi.testclient import TestClient
 
 from api.main import app
@@ -36,6 +38,14 @@ def test_create_game_returns_201_with_contract_keys():
     assert len(body["edges"]) == 72
     assert body["players"] == [{"id": 0}, {"id": 1}]
     assert body["current_player"] == 0
+
+
+def test_new_game_sends_the_dealt_resources_and_numbers():
+    hexes = new_game()["hexes"]
+    assert Counter(h["resource"] for h in hexes) == {
+        "lumber": 4, "wool": 4, "grain": 4, "brick": 3, "ore": 3, "desert": 1,
+    }
+    assert all((h["number"] is None) == (h["resource"] == "desert") for h in hexes)
 
 
 def test_get_game_returns_what_was_created():

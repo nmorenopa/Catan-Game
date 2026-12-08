@@ -1,5 +1,8 @@
+import secrets
+
 from game.board import Board
 from game.coordinates import Cube
+from game.resources import deal
 from game.rules import validate_settlement
 
 # Error codes
@@ -18,8 +21,14 @@ class IllegalMove(Exception):
 class Game:
     """Holds the mutable state and turn flow of a Catan match."""
 
-    def __init__(self, board: Board | None = None, num_players: int = 2) -> None:
+    def __init__(
+        self, board: Board | None = None, num_players: int = 2, seed: int | None = None
+    ) -> None:
         self.board: Board = board if board is not None else Board()
+        # deal() needs a seed: without one, draw it so that every game is different.
+        if seed is None:
+            seed = secrets.randbits(32)
+        self.resources, self.numbers = deal(self.board, seed)
         self.num_players: int = num_players
         self.settlements: dict[Cube, int] = {}
         self.turn_index: int = 0

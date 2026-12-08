@@ -72,7 +72,9 @@ def find_game(game_id: str) -> Game:
 
 def to_game_state(game_id: str, game: Game) -> GameState:
     """Convert a Game into the GameState of the JSON contract."""
-    board = game.board.to_dict(settlements=game.settlements)
+    board = game.board.to_dict(
+        resources=game.resources, numbers=game.numbers, settlements=game.settlements
+    )
     return GameState(
         id=game_id,
         hexes=board["hexes"],
