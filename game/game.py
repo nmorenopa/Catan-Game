@@ -1,14 +1,51 @@
+import random
 import secrets
 
-from game.board import Board
+from game.board import Board, Edge
 from game.coordinates import Cube
-from game.costs import empty_inventory
+from game.costs import COSTS, ROAD, empty_inventory, pay, receive
+from game.dice import hexes_by_number
 from game.resources import deal
-from game.rules import validate_settlement
+from game.rules import validate_cost, validate_road, validate_settlement
+from game.scoring import longest_road_holder, road_lengths, scores, winner
 
 # Error codes
 NOT_YOUR_TURN = "NOT_YOUR_TURN"
-INITIAL_PHASE_OVER = "INITIAL_PHASE_OVER"
+WRONG_PHASE = "WRONG_PHASE"
+GAME_OVER = "GAME_OVER"
+
+# Phases
+SETUP = "setup"
+ROLL = "roll"
+BUILD = "build"
+FINISHED = "finished"
+
+SETTLEMENT_YIELD = 1
+CITY_YIELD = 2
+
+
+def production(
+    board: Board,
+    resources: dict[Cube, str],
+    numbers: dict[Cube, int],
+    owners: dict[Cube, int],
+    cities: set[Cube],
+    total: int,
+    num_players: int,
+) -> list[dict[str, int]]:
+    """What each player collects when the dice add up to `total`.
+
+    The hexes that produce are the class of `total` in the quotient
+    hexes_by_number (the preimage number^-1(total)). Each one pays its resource
+    to every building on its corners (the incidence relation vertices_of):
+    1 per settlement, 2 per city. A 7 has no hexes, so it produces nothing."""
+    gains = [empty_inventory() for _ in range(num_players)]
+    for h in hexes_by_number(numbers).get(total, frozenset()):
+        for v in board.vertices_of(h):
+            if v in owners:
+                amount = CITY_YIELD if v in cities else SETTLEMENT_YIELD
+                gains[owners[v]][resources[h]] += amount
+    return gains
 
 
 class IllegalMove(Exception):
@@ -30,12 +67,21 @@ class Game:
         if seed is None:
             seed = secrets.randbits(32)
         self.resources, self.numbers = deal(self.board, seed)
+        self._dice: random.Random = random.Random(seed)
         self.num_players: int = num_players
         self.inventories: list[dict[str, int]] = [
             empty_inventory() for _ in range(num_players)
         ]
-        self.settlements: dict[Cube, int] = {}
-        self.turn_index: int = 0
+        self.settlements: dict[Cube, int] = {}  # owner of every building; a city keeps it
+        self.cities: set[Cube] = set()
+        self.roads: dict[Edge, int] = {}  # owner of every built road
+        self.longest_road_holder: int | None = None
+        self.phase: str = SETUP
+        self.dice: tuple[int, int] | None = None
+        self.winner: int | None = None
+        self.turn_index: int = 0  # step of the snake order, used only in setup
+        self._turn_player: int = 0  # whose turn it is after setup
+        self._pending_settlement: Cube | None = None  # setup: the settlement waiting for its road
 
         # Snake order of the initial phase: 0, 1, ..., n-1, n-1, ..., 1, 0.
         self.turn_order = [
@@ -46,22 +92,121 @@ class Game:
 
     @property
     def current_player(self) -> int | None:
-        """Return the ID of the player who must act, or None if the initial phase is over."""
-        if self.turn_index >= len(self.turn_order):
+        """Who must act: snake order in setup, round robin after it, None once finished."""
+        if self.phase == FINISHED:
             return None
-        return self.turn_order[self.turn_index]
+        if self.phase == SETUP:
+            return self.turn_order[self.turn_index]
+        return self._turn_player
 
-    def place_settlement(self, player: int, vertex: Cube) -> None:
-        """Validate turn and board rules before placing a settlement."""
-        if self.current_player is None:
-            raise IllegalMove([INITIAL_PHASE_OVER])
-
+    def _require(self, player: int, *phases: str) -> None:
+        """Raise IllegalMove unless `player` may act right now in one of `phases`."""
+        if self.phase == FINISHED:
+            raise IllegalMove([GAME_OVER])
         if player != self.current_player:
             raise IllegalMove([NOT_YOUR_TURN])
+        if self.phase not in phases:
+            raise IllegalMove([WRONG_PHASE])
 
+    def place_settlement(self, player: int, vertex: Cube) -> None:
+        """Validate turn, phase and board rules before placing a settlement.
+
+        In setup the turn does not advance yet: the player must place its road first."""
+        self._require(player, SETUP)  # N9 will also allow BUILD, paying the cost
+        if self._pending_settlement is not None:
+            raise IllegalMove([WRONG_PHASE])  # the previous settlement still needs its road
         errors = validate_settlement(self.board, self.settlements, player, vertex)
         if errors:
             raise IllegalMove(errors)
-
         self.settlements[vertex] = player
+        self._pending_settlement = vertex
+
+    def place_road(self, player: int, edge: Edge) -> None:
+        """Place a road: free beside the new settlement in setup, paying its cost in build.
+
+        Raises ValueError if edge is not an edge of the board."""
+        self._require(player, SETUP, BUILD)
+        if self.phase == SETUP:
+            if self._pending_settlement is None:
+                raise IllegalMove([WRONG_PHASE])  # the settlement comes first
+            errors = validate_road(
+                self.board, self.roads, self.settlements, player, edge,
+                anchor=self._pending_settlement,
+            )
+        else:
+            errors = validate_road(
+                self.board, self.roads, self.settlements, player, edge
+            ) + validate_cost(self.inventories[player], COSTS[ROAD])
+        if errors:
+            raise IllegalMove(errors)
+
+        self.roads[edge] = player
+        if self.phase == SETUP:
+            self._pending_settlement = None
+            self._advance_setup()
+        else:
+            self.inventories[player] = pay(self.inventories[player], COSTS[ROAD])
+            self._update_longest_road()
+            self.check_winner()
+
+    def _update_longest_road(self) -> None:
+        """Recompute who holds the longest road bonus.
+
+        Uses the longest trail of every network (M5: a DFS that never repeats an
+        edge) and the holder rule of M10."""
+        lengths = road_lengths(self.num_players, self.roads, self.settlements)
+        self.longest_road_holder = longest_road_holder(lengths, self.longest_road_holder)
+
+    def _advance_setup(self) -> None:
+        """Next step of the snake order; after the last one, the first normal turn begins."""
         self.turn_index += 1
+        if self.turn_index >= len(self.turn_order):
+            self.phase = ROLL
+            self._turn_player = 0
+
+    def roll_dice(self, player: int) -> tuple[int, int]:
+        """Roll two fair dice: a uniform outcome (a, b) of Omega = {1..6} x {1..6} (36 cases).
+
+        Every player collects the production of a + b, then the phase moves to build."""
+        self._require(player, ROLL)
+        d1 = self._dice.randint(1, 6)
+        d2 = self._dice.randint(1, 6)
+        self.dice = (d1, d2)
+        gains = production(
+            self.board,
+            self.resources,
+            self.numbers,
+            self.settlements,
+            self.cities,
+            d1 + d2,
+            self.num_players,
+        )
+        self.inventories = [
+            receive(inv, g) for inv, g in zip(self.inventories, gains)
+        ]
+        self.phase = BUILD
+        return self.dice
+
+    def end_turn(self, player: int) -> None:
+        """Pass the turn: j -> (j + 1) mod n, a cyclic order on the players."""
+        self._require(player, BUILD)
+        self.dice = None
+        self._turn_player = (self._turn_player + 1) % self.num_players
+        self.phase = ROLL
+
+    def victory_points(self) -> list[int]:
+        """The points of every player: the weighted sum of scoring.scores (M10)."""
+        return scores(
+            self.num_players, self.settlements, self.cities, self.longest_road_holder
+        )
+
+    def check_winner(self) -> None:
+        """Finish the game if the current player has 10 or more points.
+
+        N8 and N9 call it after every build."""
+        if self.phase in (SETUP, FINISHED) or self.current_player is None:
+            return
+        w = winner(self.victory_points(), self.current_player)
+        if w is not None:
+            self.winner = w
+            self.phase = FINISHED

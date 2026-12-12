@@ -98,17 +98,19 @@ class Board:
         resources: Mapping[Cube, str] | None = None,
         numbers: Mapping[Cube, int] | None = None,
         settlements: Mapping[Cube, int] | None = None,
+        roads: Mapping[Edge, int] | None = None,
     ) -> dict[str, list[dict[str, object]]]:
         """The board in the shape of the JSON contract: "hexes", "vertices" and "edges".
 
         resources and numbers give each hex its terrain and token; a hex with no
         resource is "desert" (until resources.py deals the terrain). settlements
-        maps a vertex to the player that owns it. Roads do not exist yet, so every
-        edge has owner None.
+        maps a vertex to the player that owns it, and roads maps an edge to the
+        player that built it; an edge with no road has owner None.
         """
         resources = resources or {}
         numbers = numbers or {}
         settlements = settlements or {}
+        roads = roads or {}
 
         hexes = []
         for h in self.hexes:
@@ -135,7 +137,7 @@ class Board:
                 "id": f"{a.to_id()}|{b.to_id()}",
                 "a": a.to_id(),
                 "b": b.to_id(),
-                "owner": None,
+                "owner": roads.get(edge),
             })
 
         return {"hexes": hexes, "vertices": vertices, "edges": edges}

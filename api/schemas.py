@@ -35,9 +35,14 @@ class GameState(BaseModel):
     vertices: list[Vertex]
     edges: list[Edge]
     players: list[Player]
-    current_player: int | None  # None once the initial phase is over
+    current_player: int | None  # None only once the game is finished
 
 
 class PutSettlement(BaseModel):
     player: int
     vertex: str
+
+
+class PutRoad(BaseModel):
+    player: int
+    edge: str  # "a|b": the ids of its two vertices

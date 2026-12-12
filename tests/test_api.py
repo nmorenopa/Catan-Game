@@ -17,6 +17,25 @@ def settlements_url(game: dict) -> str:
     return f"/api/games/{game['id']}/settlements"
 
 
+def roads_url(game: dict) -> str:
+    return f"/api/games/{game['id']}/roads"
+
+
+def edge_touching(game: dict, vertex_id: str) -> str:
+    """The id of an edge of the game JSON that touches vertex_id."""
+    return next(e["id"] for e in game["edges"] if vertex_id in (e["a"], e["b"]))
+
+
+def settle_with_road(game: dict, player: int, vertex_id: str) -> dict:
+    """Place a setup settlement and its road; return the last response body."""
+    response = client.post(settlements_url(game), json={"player": player, "vertex": vertex_id})
+    assert response.status_code == 200
+    road = {"player": player, "edge": edge_touching(game, vertex_id)}
+    response = client.post(roads_url(game), json=road)
+    assert response.status_code == 200
+    return response.json()
+
+
 def neighbors_of(game: dict, vertex_id: str) -> list[str]:
     """Vertices joined to vertex_id by an edge of the game JSON."""
     result = []
@@ -69,7 +88,7 @@ def test_unknown_game_on_post_returns_404_game_not_found():
     assert response.json() == {"detail": "GAME_NOT_FOUND"}
 
 
-def test_valid_settlement_sets_owner_and_advances_turn():
+def test_valid_settlement_sets_owner_and_waits_for_the_road():
     game = new_game()
     vertex_id = game["vertices"][0]["id"]
 
@@ -79,13 +98,13 @@ def test_valid_settlement_sets_owner_and_advances_turn():
     body = response.json()
     owners = {v["id"]: v["owner"] for v in body["vertices"]}
     assert owners[vertex_id] == 0
-    assert body["current_player"] == 1
+    assert body["current_player"] == 0
 
 
 def test_occupied_vertex_returns_vertex_occupied():
     game = new_game()
     vertex_id = game["vertices"][0]["id"]
-    client.post(settlements_url(game), json={"player": 0, "vertex": vertex_id})
+    settle_with_road(game, 0, vertex_id)
 
     response = client.post(settlements_url(game), json={"player": 1, "vertex": vertex_id})
 
@@ -97,7 +116,7 @@ def test_neighbor_of_occupied_vertex_returns_distance_rule():
     game = new_game()
     vertex_id = game["vertices"][0]["id"]
     neighbor_id = neighbors_of(game, vertex_id)[0]
-    client.post(settlements_url(game), json={"player": 0, "vertex": vertex_id})
+    settle_with_road(game, 0, vertex_id)
 
     response = client.post(settlements_url(game), json={"player": 1, "vertex": neighbor_id})
 
@@ -131,7 +150,7 @@ def test_malformed_vertex_id_returns_404_vertex_not_found():
         assert response.json() == {"detail": "VERTEX_NOT_FOUND"}
 
 
-def test_fifth_settlement_returns_initial_phase_over():
+def test_fifth_settlement_returns_wrong_phase():
     game = new_game()
     chosen: list[str] = []
     for vertex in game["vertices"]:
@@ -143,11 +162,69 @@ def test_fifth_settlement_returns_initial_phase_over():
 
     # Snake order with 2 players: 0, 1, 1, 0.
     for player, vertex_id in zip([0, 1, 1, 0], chosen):
-        response = client.post(settlements_url(game), json={"player": player, "vertex": vertex_id})
-        assert response.status_code == 200
-    assert response.json()["current_player"] is None
+        body = settle_with_road(game, player, vertex_id)
+    assert body["current_player"] == 0
 
     response = client.post(settlements_url(game), json={"player": 0, "vertex": chosen[4]})
 
     assert response.status_code == 400
-    assert response.json()["detail"] == ["INITIAL_PHASE_OVER"]
+    assert response.json()["detail"] == ["WRONG_PHASE"]
+
+
+def test_road_sets_edge_owner_and_advances_turn():
+    game = new_game()
+    vertex_id = game["vertices"][0]["id"]
+    edge_id = edge_touching(game, vertex_id)
+
+    body = settle_with_road(game, 0, vertex_id)
+
+    owners = {e["id"]: e["owner"] for e in body["edges"]}
+    assert owners[edge_id] == 0
+    assert sum(owner is not None for owner in owners.values()) == 1
+    assert body["current_player"] == 1
+
+
+def test_road_before_settlement_returns_wrong_phase():
+    game = new_game()
+    edge_id = game["edges"][0]["id"]
+
+    response = client.post(roads_url(game), json={"player": 0, "edge": edge_id})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == ["WRONG_PHASE"]
+
+
+def test_road_away_from_the_settlement_returns_not_connected():
+    game = new_game()
+    vertex_id = game["vertices"][0]["id"]
+    client.post(settlements_url(game), json={"player": 0, "vertex": vertex_id})
+    far_edge = next(e["id"] for e in game["edges"] if vertex_id not in (e["a"], e["b"]))
+
+    response = client.post(roads_url(game), json={"player": 0, "edge": far_edge})
+
+    assert response.status_code == 400
+    assert response.json()["detail"] == ["NOT_CONNECTED"]
+
+
+def test_unknown_edge_returns_404_edge_not_found():
+    game = new_game()
+    vertex_id = game["vertices"][0]["id"]
+    client.post(settlements_url(game), json={"player": 0, "vertex": vertex_id})
+    not_a_neighbor = next(
+        v["id"]
+        for v in game["vertices"]
+        if v["id"] != vertex_id and v["id"] not in neighbors_of(game, vertex_id)
+    )
+
+    for bad_id in ("garbage", "1,2,3", f"{vertex_id}|99,0,-99", f"{vertex_id}|{not_a_neighbor}"):
+        response = client.post(roads_url(game), json={"player": 0, "edge": bad_id})
+        assert response.status_code == 404
+        assert response.json() == {"detail": "EDGE_NOT_FOUND"}
+
+
+def test_road_on_unknown_game_returns_404_game_not_found():
+    response = client.post(
+        "/api/games/does-not-exist/roads", json={"player": 0, "edge": "0,0,0|1,1,1"}
+    )
+    assert response.status_code == 404
+    assert response.json() == {"detail": "GAME_NOT_FOUND"}
