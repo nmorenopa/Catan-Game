@@ -69,11 +69,29 @@ class Board:
             adjacent[v].add(u)
         self._neighbors = {v: frozenset(ws) for v, ws in adjacent.items()}
 
+        # The production map: which hexes touch each vertex, and the other way round.
+        self._hexes_of = {
+            v: frozenset(h for h, _ in members) for v, members in self.vertex_classes.items()
+        }
+        self._vertices_of = {h: tuple(corner(h, k) for k in range(6)) for h in self.hexes}
+
     def neighbors(self, v: Cube) -> frozenset[Cube]:
         """N(v) = {w in V : {v, w} in E}, the vertices joined to v by an edge."""
         if v not in self._neighbors:
             raise ValueError(f"{v.to_id()} is not a vertex of this board")
         return self._neighbors[v]
+
+    def hexes_of(self, v: Cube) -> frozenset[Cube]:
+        """The hexes that touch vertex v: the ones a building on v collects from."""
+        if v not in self._hexes_of:
+            raise ValueError(f"{v.to_id()} is not a vertex of this board")
+        return self._hexes_of[v]
+
+    def vertices_of(self, h: Cube) -> tuple[Cube, ...]:
+        """The 6 corners of hex h, in order k = 0, ..., 5 (consecutive ones share a side)."""
+        if h not in self._vertices_of:
+            raise ValueError(f"{h.to_id()} is not a hex of this board")
+        return self._vertices_of[h]
 
     def to_dict(
         self,
