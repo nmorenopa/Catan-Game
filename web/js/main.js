@@ -1,6 +1,6 @@
 /*
-  Entry point: puts the texts on the page, draws the sample board, handles the
-  "new game" button (B2) and places settlements by clicking vertices (B4).
+  Entry point: puts the texts on the page, draws the sample game with render(), handles
+  the "new game" button (B2) and places settlements by clicking vertices (B4).
 */
 
 // The game on screen, as the API sent it. null while the sample board is shown.
@@ -34,19 +34,16 @@ function showError(error) {
   showMessages(errorMessages(error.codes ?? ["UNKNOWN_ERROR"]), "message-error");
 }
 
-/** @param {number|null} playerId null once the initial phase is over. */
-function showTurn(playerId) {
-  const turn = document.getElementById("current-player");
-  const isOver = playerId === null;
-  turn.className = isOver ? "" : `player-${playerId}`; // colours the dot, see styles.css
-  turn.textContent = isOver ? TEXTS.initialPhaseOver : TEXTS.turn(TEXTS.players[playerId]);
+/** The only place that draws a game state: the board and the panel, always together. */
+function render(state) {
+  renderBoard(state);
+  renderPanel(state);
 }
 
 /** Keeps `game` as the current one and draws it. */
 function showGame(game) {
   currentGame = game;
-  renderBoard(game);
-  showTurn(game.current_player);
+  render(game);
 }
 
 async function startNewGame() {
@@ -77,7 +74,8 @@ async function handleBoardClick(event) {
     return;
   }
   if (currentGame.current_player === null) {
-    showMessages([TEXTS.initialPhaseOver]);
+    // Nobody has the turn: the game is over, or (old API shape, no `phase`) the initial phase is.
+    showMessages([currentGame.phase === "finished" ? TEXTS.errors.GAME_OVER : TEXTS.noActiveTurn]);
     return;
   }
 
@@ -103,6 +101,6 @@ document.addEventListener("DOMContentLoaded", () => {
   applyTexts();
   document.getElementById("new-game-btn").addEventListener("click", startNewGame);
   document.getElementById("board").addEventListener("click", handleBoardClick);
-  renderBoard(SAMPLE_GAME);
+  render(SAMPLE_GAME);
   showMessages([TEXTS.sampleNotice]);
 });

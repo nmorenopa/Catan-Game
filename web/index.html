@@ -12,8 +12,10 @@
 <body>
   <div class="app">
     <!--
-      One panel next to the board: title, button, turn and messages.
-      On narrow screens it is split around the board (see styles.css).
+      One panel next to the board: title, button, then the status: winner, turn, phase and
+      dice, one card per player, and messages. panel.js fills the status from the game
+      state; the elements that start hidden only show when the state has that field.
+      On narrow screens the panel is split around the board (see styles.css).
     -->
     <div class="panel">
       <header class="app-header">
@@ -25,7 +27,13 @@
       </div>
 
       <div class="status">
+        <p id="winner" class="winner" role="status" hidden></p>
         <p id="current-player"></p>
+        <div id="game-info" class="game-info" hidden>
+          <p id="phase" class="phase" hidden></p>
+          <p id="dice" class="dice" hidden></p>
+        </div>
+        <div id="players" class="players"></div>
         <div id="messages" aria-live="polite"></div>
       </div>
     </div>
@@ -45,6 +53,7 @@
   <script src="js/api.js"></script>
   <script src="js/sample-game.js"></script>
   <script src="js/board.js"></script>
+  <script src="js/panel.js"></script>
   <script src="js/main.js"></script>
 </body>
 </html>
