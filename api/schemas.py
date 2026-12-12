@@ -41,3 +41,8 @@ class GameState(BaseModel):
 class PutSettlement(BaseModel):
     player: int
     vertex: str
+
+
+class PutRoad(BaseModel):
+    player: int
+    edge: str  # "a|b": the ids of its two vertices

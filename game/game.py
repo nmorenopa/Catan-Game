@@ -1,13 +1,13 @@
 import random
 import secrets
 
-from game.board import Board
+from game.board import Board, Edge
 from game.coordinates import Cube
-from game.costs import empty_inventory, receive
+from game.costs import COSTS, ROAD, empty_inventory, pay, receive
 from game.dice import hexes_by_number
 from game.resources import deal
-from game.rules import validate_settlement
-from game.scoring import scores, winner
+from game.rules import validate_cost, validate_road, validate_settlement
+from game.scoring import longest_road_holder, road_lengths, scores, winner
 
 # Error codes
 NOT_YOUR_TURN = "NOT_YOUR_TURN"
@@ -74,12 +74,14 @@ class Game:
         ]
         self.settlements: dict[Cube, int] = {}  # owner of every building; a city keeps it
         self.cities: set[Cube] = set()
+        self.roads: dict[Edge, int] = {}  # owner of every built road
         self.longest_road_holder: int | None = None
         self.phase: str = SETUP
         self.dice: tuple[int, int] | None = None
         self.winner: int | None = None
         self.turn_index: int = 0  # step of the snake order, used only in setup
         self._turn_player: int = 0  # whose turn it is after setup
+        self._pending_settlement: Cube | None = None  # setup: the settlement waiting for its road
 
         # Snake order of the initial phase: 0, 1, ..., n-1, n-1, ..., 1, 0.
         self.turn_order = [
@@ -97,23 +99,63 @@ class Game:
             return self.turn_order[self.turn_index]
         return self._turn_player
 
-    def _require(self, player: int, phase: str) -> None:
-        """Raise IllegalMove unless `player` may act in `phase` right now."""
+    def _require(self, player: int, *phases: str) -> None:
+        """Raise IllegalMove unless `player` may act right now in one of `phases`."""
         if self.phase == FINISHED:
             raise IllegalMove([GAME_OVER])
         if player != self.current_player:
             raise IllegalMove([NOT_YOUR_TURN])
-        if self.phase != phase:
+        if self.phase not in phases:
             raise IllegalMove([WRONG_PHASE])
 
     def place_settlement(self, player: int, vertex: Cube) -> None:
-        """Validate turn, phase and board rules before placing a settlement."""
+        """Validate turn, phase and board rules before placing a settlement.
+
+        In setup the turn does not advance yet: the player must place its road first."""
         self._require(player, SETUP)  # N9 will also allow BUILD, paying the cost
+        if self._pending_settlement is not None:
+            raise IllegalMove([WRONG_PHASE])  # the previous settlement still needs its road
         errors = validate_settlement(self.board, self.settlements, player, vertex)
         if errors:
             raise IllegalMove(errors)
         self.settlements[vertex] = player
-        self._advance_setup()  # N8 moves this call to place_road
+        self._pending_settlement = vertex
+
+    def place_road(self, player: int, edge: Edge) -> None:
+        """Place a road: free beside the new settlement in setup, paying its cost in build.
+
+        Raises ValueError if edge is not an edge of the board."""
+        self._require(player, SETUP, BUILD)
+        if self.phase == SETUP:
+            if self._pending_settlement is None:
+                raise IllegalMove([WRONG_PHASE])  # the settlement comes first
+            errors = validate_road(
+                self.board, self.roads, self.settlements, player, edge,
+                anchor=self._pending_settlement,
+            )
+        else:
+            errors = validate_road(
+                self.board, self.roads, self.settlements, player, edge
+            ) + validate_cost(self.inventories[player], COSTS[ROAD])
+        if errors:
+            raise IllegalMove(errors)
+
+        self.roads[edge] = player
+        if self.phase == SETUP:
+            self._pending_settlement = None
+            self._advance_setup()
+        else:
+            self.inventories[player] = pay(self.inventories[player], COSTS[ROAD])
+            self._update_longest_road()
+            self.check_winner()
+
+    def _update_longest_road(self) -> None:
+        """Recompute who holds the longest road bonus.
+
+        Uses the longest trail of every network (M5: a DFS that never repeats an
+        edge) and the holder rule of M10."""
+        lengths = road_lengths(self.num_players, self.roads, self.settlements)
+        self.longest_road_holder = longest_road_holder(lengths, self.longest_road_holder)
 
     def _advance_setup(self) -> None:
         """Next step of the snake order; after the last one, the first normal turn begins."""

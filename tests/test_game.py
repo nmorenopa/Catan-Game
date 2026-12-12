@@ -27,6 +27,11 @@ def _far_vertices(board, count):
     raise AssertionError("not enough spaced vertices")
 
 
+def _road_from(board, v):
+    """An edge that touches v."""
+    return frozenset({v, min(board.neighbors(v))})
+
+
 def test_new_game_deals_the_six_resources(board):
     game = Game(board, seed=1)
     assert set(game.resources) == set(board.hexes)
@@ -62,11 +67,13 @@ def test_methods_belong_to_the_class(board):
     assert callable(game.place_settlement)
 
 
-def test_place_settlement_records_and_advances_turn(board):
+def test_settlement_waits_for_its_road(board):
     game = Game(board)
     v = board.vertices[0]
     game.place_settlement(0, v)
     assert game.settlements == {v: 0}
+    assert game.current_player == 0
+    game.place_road(0, _road_from(board, v))
     assert game.current_player == 1
 
 
@@ -83,6 +90,7 @@ def test_rule_violation_is_rejected_without_changes(board):
     game = Game(board)
     v = board.vertices[0]
     game.place_settlement(0, v)
+    game.place_road(0, _road_from(board, v))
     with pytest.raises(IllegalMove) as exc:
         game.place_settlement(1, v)
     assert VERTEX_OCCUPIED in exc.value.codes
@@ -94,6 +102,7 @@ def test_distance_rule_is_reported(board):
     game = Game(board)
     v = board.vertices[0]
     game.place_settlement(0, v)
+    game.place_road(0, _road_from(board, v))
     neighbor = next(iter(board.neighbors(v)))
     with pytest.raises(IllegalMove) as exc:
         game.place_settlement(1, neighbor)
@@ -105,6 +114,7 @@ def test_full_initial_phase_then_first_turn(board):
     vertices = _far_vertices(board, 5)
     for player, vertex in zip(game.turn_order, vertices):
         game.place_settlement(player, vertex)
+        game.place_road(player, _road_from(board, vertex))
     assert game.phase == "roll"
     assert game.current_player == 0
     with pytest.raises(IllegalMove) as exc:

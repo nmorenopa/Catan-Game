@@ -35,11 +35,17 @@ def _far_vertices(board, count):
     raise AssertionError("not enough spaced vertices")
 
 
+def _road_from(board, v):
+    """An edge that touches v."""
+    return frozenset({v, min(board.neighbors(v))})
+
+
 def _after_setup(board, seed=1):
     """A game with the initial phase done: phase roll, player 0 to move."""
     game = Game(board, seed=seed)
     for player, v in zip(game.turn_order, _far_vertices(board, len(game.turn_order))):
         game.place_settlement(player, v)
+        game.place_road(player, _road_from(board, v))
     return game
 
 
