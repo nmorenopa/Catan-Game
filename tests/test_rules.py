@@ -1,7 +1,17 @@
 import pytest
 
 from game.board import Board
-from game.rules import DISTANCE_RULE, VERTEX_OCCUPIED, validate_settlement
+from game.coordinates import Cube
+from game.rules import (
+    DISTANCE_RULE,
+    NO_SETTLEMENT_TO_UPGRADE,
+    NOT_CONNECTED,
+    VERTEX_OCCUPIED,
+    validate_city,
+    validate_settlement,
+)
+
+CENTER = Cube(2, -1, -1)
 
 
 @pytest.fixture(scope="module")
@@ -52,8 +62,59 @@ def test_settlement_rejects_only_the_violated_rule(board):
 
 
 def test_unknown_vertex_raises(board):
-    from game.coordinates import Cube
-
     bogus = Cube(100, 0, -100)
     with pytest.raises(ValueError):
         validate_settlement(board, {}, 0, bogus)
+
+
+def test_after_setup_a_settlement_needs_an_own_road(board):
+    assert validate_settlement(board, {}, 0, CENTER, roads={}, initial=False) == [
+        NOT_CONNECTED
+    ]
+
+
+def test_after_setup_an_own_road_connects_the_settlement(board):
+    n0 = next(iter(board.neighbors(CENTER)))
+    roads = {frozenset({CENTER, n0}): 0}
+    assert validate_settlement(board, {}, 0, CENTER, roads=roads, initial=False) == []
+
+
+def test_a_rival_road_does_not_connect_the_settlement(board):
+    n0 = next(iter(board.neighbors(CENTER)))
+    roads = {frozenset({CENTER, n0}): 1}
+    assert validate_settlement(board, {}, 0, CENTER, roads=roads, initial=False) == [
+        NOT_CONNECTED
+    ]
+
+
+def test_in_setup_no_road_is_needed(board):
+    assert validate_settlement(board, {}, 0, CENTER, roads={}, initial=True) == []
+    assert validate_settlement(board, {}, 0, CENTER) == []
+
+
+def test_every_broken_settlement_rule_is_reported(board):
+    assert validate_settlement(
+        board, {CENTER: 1}, 0, CENTER, roads={}, initial=False
+    ) == [VERTEX_OCCUPIED, NOT_CONNECTED]
+
+
+def test_city_on_own_settlement_is_valid(board):
+    assert validate_city(board, {CENTER: 0}, set(), 0, CENTER) == []
+
+
+def test_city_needs_an_own_settlement(board):
+    assert validate_city(board, {}, set(), 0, CENTER) == [NO_SETTLEMENT_TO_UPGRADE]
+    assert validate_city(board, {CENTER: 1}, set(), 0, CENTER) == [
+        NO_SETTLEMENT_TO_UPGRADE
+    ]
+
+
+def test_a_city_cannot_be_upgraded_again(board):
+    assert validate_city(board, {CENTER: 0}, {CENTER}, 0, CENTER) == [
+        NO_SETTLEMENT_TO_UPGRADE
+    ]
+
+
+def test_city_on_unknown_vertex_raises(board):
+    with pytest.raises(ValueError):
+        validate_city(board, {}, set(), 0, Cube(100, 0, -100))
