@@ -48,3 +48,11 @@ def pay(inventory: Mapping[str, int], cost: Mapping[str, int]) -> dict[str, int]
     for r, amount in cost.items():
         result[r] = result.get(r, 0) - amount
     return result
+
+
+def receive(inventory: Mapping[str, int], gains: Mapping[str, int]) -> dict[str, int]:
+    """The pointwise sum I + g, as a NEW inventory (the inverse of pay)."""
+    result = dict(inventory)
+    for r, amount in gains.items():
+        result[r] = result.get(r, 0) + amount
+    return result

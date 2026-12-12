@@ -3,7 +3,7 @@ from collections import Counter
 import pytest
 
 from game.board import Board
-from game.game import INITIAL_PHASE_OVER, NOT_YOUR_TURN, Game, IllegalMove
+from game.game import NOT_YOUR_TURN, WRONG_PHASE, Game, IllegalMove
 from game.rules import DISTANCE_RULE, VERTEX_OCCUPIED
 
 
@@ -100,12 +100,13 @@ def test_distance_rule_is_reported(board):
     assert exc.value.codes == [DISTANCE_RULE]
 
 
-def test_full_initial_phase_then_over(board):
+def test_full_initial_phase_then_first_turn(board):
     game = Game(board)
     vertices = _far_vertices(board, 5)
     for player, vertex in zip(game.turn_order, vertices):
         game.place_settlement(player, vertex)
-    assert game.current_player is None
+    assert game.phase == "roll"
+    assert game.current_player == 0
     with pytest.raises(IllegalMove) as exc:
         game.place_settlement(0, vertices[4])
-    assert exc.value.codes == [INITIAL_PHASE_OVER]
+    assert exc.value.codes == [WRONG_PHASE]

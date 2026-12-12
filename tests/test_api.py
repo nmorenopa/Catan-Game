@@ -131,7 +131,7 @@ def test_malformed_vertex_id_returns_404_vertex_not_found():
         assert response.json() == {"detail": "VERTEX_NOT_FOUND"}
 
 
-def test_fifth_settlement_returns_initial_phase_over():
+def test_fifth_settlement_returns_wrong_phase():
     game = new_game()
     chosen: list[str] = []
     for vertex in game["vertices"]:
@@ -145,9 +145,9 @@ def test_fifth_settlement_returns_initial_phase_over():
     for player, vertex_id in zip([0, 1, 1, 0], chosen):
         response = client.post(settlements_url(game), json={"player": player, "vertex": vertex_id})
         assert response.status_code == 200
-    assert response.json()["current_player"] is None
+    assert response.json()["current_player"] == 0
 
     response = client.post(settlements_url(game), json={"player": 0, "vertex": chosen[4]})
 
     assert response.status_code == 400
-    assert response.json()["detail"] == ["INITIAL_PHASE_OVER"]
+    assert response.json()["detail"] == ["WRONG_PHASE"]
