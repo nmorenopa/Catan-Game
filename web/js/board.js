@@ -1,34 +1,55 @@
 /*
-  Board drawing (B3, B6).
+  Board drawing (B3, B6, visual redesign).
 
   renderBoard(game) draws a game state (the JSON contract of GET /api/games/{id})
   inside <g id="board-layer">. It computes no board geometry: hex centres and vertex
-  positions come from game/, and the web only scales and draws them.
+  positions come from game/, and the web only scales and draws them. What it adds around
+  them (shore, relief, icons, pieces) is decoration placed relative to those points.
+  The reusable art (textures, icons, pieces) lives in the hidden sprite of index.html.
 */
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
 // Sizes in hex units: 1 is the distance from a hex centre to its corners, whatever
 // scale game/ uses. styles.css uses the same unit for strokes and text.
-const BOARD_MARGIN = 0.6;
-const VERTEX_RADIUS = 0.14;
-const TOKEN_RADIUS = 0.36;
+const BOARD_MARGIN = 0.75; // room for the shallows around the island
+const VERTEX_RADIUS = 0.13;
+const TOKEN_RADIUS = 0.34;
+const TOKEN_OFFSET_Y = 0.15; // tokens sit a little below the centre, the icon above them
+const PIP_RADIUS = 0.024;
+const PIP_SPACING = 0.075;
+const TILE_INSET = 0.94; // the bevel runs just inside the edge of the tile
+const TILE_DEPTH = 0.06; // thickness of the cardboard, seen at the lower edges
+const TILE_SHADOW = { x: 0.06, y: 0.12 };
+const ICON_SIZE = 0.56;
+const ICON_OFFSET_Y = -0.46;
+const DESERT_ICON_SIZE = 0.8; // the desert has no token: its icon is bigger and centred
+const ROAD_LENGTH = 0.6;
+const ROAD_WIDTH = 0.17;
+const ROAD_DEPTH = 0.05;
+const ROAD_CORNER = 0.04;
+const ROAD_SHADOW = { x: 0.04, y: 0.08 };
+const PIECE_HIT_RADIUS = 0.32; // click area of a building
 
-// Outlines of the buildings, as [x, y] offsets from the vertex, in hex units: a house for
-// the settlement and a bigger one with a tower for the city, so they differ by shape
-// and size, not only by colour.
-const BUILDING_SHAPES = {
-  settlement: [[-0.2, 0.2], [-0.2, -0.03], [0, -0.23], [0.2, -0.03], [0.2, 0.2]],
-  city: [[-0.32, 0.26], [-0.32, -0.06], [-0.16, -0.3], [0, -0.06], [0.32, -0.06], [0.32, 0.26]],
-};
+// The resources that have a texture and an icon in the sprite.
+const TILE_ART = new Set(["brick", "lumber", "wool", "grain", "ore", "desert"]);
+
+// The piece of the sprite for each `building` of a vertex. The city is bigger and has a tower.
+const BUILDING_PIECES = { settlement: "piece-settlement", city: "piece-city" };
 
 // Highlighted like in the real game: after 7, the most likely rolls.
 const FREQUENT_NUMBERS = [6, 8];
 
+/*
+  Dots under a token number: how many of the 36 outcomes of two dice add up to it.
+  They are the sizes of the equivalence classes of the sum (M8): game/dice.py builds them
+  as SUM_CLASSES and ways(total). This table only prints them; the web never computes odds.
+*/
+const NUMBER_PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12: 1 };
+
 /**
- * Draws the hexes, their number tokens, the edges (roads) and the vertices (buildings)
- * of `game` inside #board-layer, and fits the SVG viewBox to the received coordinates.
- * Only #board-layer is emptied; the rest of the SVG is left alone.
+ * Draws the island of `game` inside #board-layer, and fits the SVG viewBox to the received
+ * coordinates. Only #board-layer is emptied; the rest of the SVG is left alone.
  * A game in the old shape (no `building`, no edge owners) is drawn too: a vertex with
  * an owner and no `building` is a settlement.
  */
@@ -46,17 +67,40 @@ function renderBoard(game) {
 
   fitViewBox(svg, [...game.hexes, ...game.vertices].map(toView));
 
-  // Four groups so the drawing order is fixed: land, tokens, edges, then vertices on top.
+  // Groups in drawing order, bottom to top: the shore around the island, the shadow and the
+  // thickness of the tiles, the tiles, their tokens, the edges and the vertices.
+  const shores = ["deep", "shallow", "foam", "sand"].map((name) =>
+    svgElement("g", { class: `shore shore-${name}` }),
+  );
+  const shadowGroup = svgElement("g", { class: "tile-shadows", filter: "url(#soft-shadow)" });
+  const sideGroup = svgElement("g", { class: "tile-sides" });
   const hexGroup = svgElement("g", { class: "hexes" });
   const tokenGroup = svgElement("g", { class: "tokens" });
   const edgeGroup = svgElement("g", { class: "edges" });
   const vertexGroup = svgElement("g", { class: "vertices" });
 
-  for (const hex of game.hexes) {
-    hexGroup.append(drawHex(hex, cornersByHex.get(hex.id).map(toView)));
-    if (hex.number !== null) {
-      tokenGroup.append(drawToken(hex.number, toView(hex)));
+  const orders = tileOrders(game.hexes);
+  for (const [index, hex] of game.hexes.entries()) {
+    const center = toView(hex);
+    const corners = cornersByHex.get(hex.id).map(toView);
+    // The shore is the same hex outline drawn fatter, once per ring of water.
+    for (const shore of shores) {
+      shore.append(svgElement("polygon", { points: pointList(corners) }));
     }
+    const tile = drawHex(hex, corners, center);
+    const parts = [tile.shadow, tile.side, tile.face];
+    if (Number.isInteger(hex.number)) {
+      const token = drawToken(hex.number, center);
+      tokenGroup.append(token);
+      parts.push(token);
+    }
+    // Every part of this hex carries its order, which styles.css uses to time the entrance.
+    for (const part of parts) {
+      part.style.setProperty("--tile-order", String(orders[index]));
+    }
+    shadowGroup.append(tile.shadow);
+    sideGroup.append(tile.side);
+    hexGroup.append(tile.face);
   }
   // An edge has no coordinates of its own: it joins the two vertices it names.
   const vertexPoints = new Map(game.vertices.map((vertex) => [vertex.id, toView(vertex)]));
@@ -71,13 +115,15 @@ function renderBoard(game) {
     vertexGroup.append(drawVertex(vertex, vertexPoints.get(vertex.id)));
   }
 
-  layer.append(hexGroup, tokenGroup, edgeGroup, vertexGroup);
+  layer.append(...shores, shadowGroup, sideGroup, hexGroup, tokenGroup, edgeGroup, vertexGroup);
 }
 
 /**
  * The corners of a hex, taken from the JSON: the 6 vertices closest to its centre,
  * sorted by angle around it. Nothing is computed from the hex itself; the angle only
  * gives the order in which the polygon visits vertices that game/ already placed.
+ * On screen (y down) the order is: upper left, top, upper right, lower right, bottom,
+ * lower left.
  */
 function hexCorners(hex, vertices) {
   const angle = (vertex) => Math.atan2(vertex.y - hex.y, vertex.x - hex.x);
@@ -87,6 +133,20 @@ function hexCorners(hex, vertices) {
     .slice(0, 6)
     .map(({ vertex }) => vertex)
     .sort((a, b) => angle(a) - angle(b));
+}
+
+/**
+ * How far each hex is from the middle of the island, from 0 (the middle) to 1 (the farthest).
+ * It is no geometry of the game, only a way to time the entrance: styles.css delays each tile
+ * by this fraction, so the island grows from the middle outward. Rings of equal distance
+ * appear together.
+ */
+function tileOrders(hexes) {
+  const middleX = hexes.reduce((sum, hex) => sum + hex.x, 0) / hexes.length;
+  const middleY = hexes.reduce((sum, hex) => sum + hex.y, 0) / hexes.length;
+  const distances = hexes.map((hex) => Math.hypot(hex.x - middleX, hex.y - middleY));
+  const farthest = Math.max(...distances);
+  return distances.map((distance) => (farthest > 0 ? round(distance / farthest) : 0));
 }
 
 /** Average distance from each hex centre to its corners: the scale game/ uses. */
@@ -113,55 +173,147 @@ function fitViewBox(svg, points) {
   svg.setAttribute("viewBox", [minX, minY, width, height].map(round).join(" "));
 }
 
-function drawHex(hex, corners) {
-  const polygon = svgElement("polygon", {
-    class: "hex",
-    points: corners.map((corner) => `${round(corner.x)},${round(corner.y)}`).join(" "),
-    "data-hex-id": hex.id,
+/**
+ * One tile, as three layers the caller puts in different groups: a `shadow` and a `side`
+ * (the thickness of the cardboard) that go under every tile, and the `face`. The face keeps
+ * the <polygon class="hex" data-hex-id>, coloured by resource, and lays a texture, the
+ * light and a bevel over it, plus the icon of the resource.
+ */
+function drawHex(hex, corners, center) {
+  const outline = pointList(corners);
+  const shadow = svgElement("polygon", {
+    points: outline,
+    transform: `translate(${TILE_SHADOW.x} ${TILE_SHADOW.y})`,
   });
-  polygon.style.fill = `var(--color-${hex.resource})`;
-  return polygon;
+  const side = svgElement("polygon", { points: outline, transform: `translate(0 ${TILE_DEPTH})` });
+
+  const hasArt = TILE_ART.has(hex.resource);
+  const face = svgElement("g", { class: hasArt ? `tile resource-${hex.resource}` : "tile" });
+  const base = svgElement("polygon", { class: "hex", points: outline, "data-hex-id": hex.id });
+  base.style.fill = `var(--color-${hex.resource})`;
+  face.append(base);
+  if (hasArt) {
+    face.append(
+      svgElement("polygon", { class: "tile-texture", points: outline, fill: `url(#pat-${hex.resource})` }),
+    );
+  }
+  face.append(
+    svgElement("polygon", { class: "tile-light", points: outline, fill: "url(#grad-tile)" }),
+    drawBevel(corners, center),
+  );
+  if (hasArt) {
+    face.append(drawTileIcon(hex.resource, center, Number.isInteger(hex.number)));
+  }
+  return { shadow, side, face };
 }
 
+/** Two lines just inside the edge of the tile: light where the light hits it, dark opposite. */
+function drawBevel(corners, center) {
+  const [upperLeft, top, upperRight, lowerRight, bottom, lowerLeft] = corners.map((corner) => ({
+    x: center.x + (corner.x - center.x) * TILE_INSET,
+    y: center.y + (corner.y - center.y) * TILE_INSET,
+  }));
+  const bevel = svgElement("g", { class: "tile-bevel" });
+  bevel.append(
+    svgElement("polyline", { class: "bevel-light", points: pointList([lowerLeft, upperLeft, top, upperRight]) }),
+    svgElement("polyline", { class: "bevel-dark", points: pointList([upperRight, lowerRight, bottom, lowerLeft]) }),
+  );
+  return bevel;
+}
+
+/** The icon of the resource: above the token, or big and centred where there is no token. */
+function drawTileIcon(resource, center, hasToken) {
+  const size = hasToken ? ICON_SIZE : DESERT_ICON_SIZE;
+  const centerY = hasToken ? center.y + ICON_OFFSET_Y : center.y;
+  return useElement(`icon-${resource}`, {
+    class: "tile-icon",
+    x: round(center.x - size / 2),
+    y: round(centerY - size / 2),
+    width: size,
+    height: size,
+  });
+}
+
+/** A cardboard token: the number, and under it as many dots as ways to roll it. */
 function drawToken(number, center) {
   const isFrequent = FREQUENT_NUMBERS.includes(number);
+  const x = round(center.x);
+  const y = round(center.y + TOKEN_OFFSET_Y);
   const token = svgElement("g", { class: isFrequent ? "token frequent" : "token" });
   token.append(
-    svgElement("circle", {
-      class: "token-disc",
-      cx: round(center.x),
-      cy: round(center.y),
-      r: TOKEN_RADIUS,
-    }),
-    svgElement("text", { class: "token-number", x: round(center.x), y: round(center.y) }, String(number)),
+    svgElement("circle", { class: "token-shadow", cx: round(x + 0.035), cy: round(y + 0.06), r: TOKEN_RADIUS }),
+    svgElement("circle", { class: "token-disc", cx: x, cy: y, r: TOKEN_RADIUS, fill: "url(#grad-token)" }),
+    svgElement("circle", { class: "token-ring", cx: x, cy: y, r: round(TOKEN_RADIUS * 0.84) }),
+    svgElement("text", { class: "token-number", x, y: round(y - 0.05) }, String(number)),
+    drawPips(NUMBER_PIPS[number] ?? 0, x, round(y + 0.2)),
   );
   return token;
 }
 
-/** A road if the edge has an owner, otherwise a thin line (B9 will make it clickable). */
-function drawEdge(edge, from, to) {
-  const isOwned = edge.owner !== null;
-  const line = svgElement("line", {
-    class: isOwned ? "edge owned" : "edge",
-    x1: round(from.x),
-    y1: round(from.y),
-    x2: round(to.x),
-    y2: round(to.y),
-    "data-edge-id": edge.id,
-  });
-  if (isOwned) {
-    line.style.setProperty("--player-color", `var(--color-player-${edge.owner})`);
+/** `count` small dots in a centred row. */
+function drawPips(count, x, y) {
+  const pips = svgElement("g", { class: "token-pips" });
+  for (let index = 0; index < count; index += 1) {
+    pips.append(
+      svgElement("circle", {
+        cx: round(x + (index - (count - 1) / 2) * PIP_SPACING),
+        cy: y,
+        r: PIP_RADIUS,
+      }),
+    );
   }
-  return line;
+  return pips;
 }
 
 /**
- * An empty vertex is a small circle. A building is a house (settlement) or a bigger
- * house with a tower (city), in the colour of its owner. Both keep `vertex` and
- * `data-vertex-id`, so clicks on them are handled the same way.
+ * Without an owner, a line that is only there to be pointed at (B9 will make it clickable).
+ * With one, a road: a wooden stick in the colour of the player, with a shadow and a side.
+ * Both carry `edge` and `data-edge-id`.
+ */
+function drawEdge(edge, from, to) {
+  if (edge.owner === null || edge.owner === undefined) {
+    return svgElement("line", {
+      class: "edge",
+      x1: round(from.x),
+      y1: round(from.y),
+      x2: round(to.x),
+      y2: round(to.y),
+      "data-edge-id": edge.id,
+    });
+  }
+  const angle = round((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI);
+  const road = svgElement("g", {
+    class: `edge owned player-${edge.owner}`,
+    transform: `translate(${round((from.x + to.x) / 2)} ${round((from.y + to.y) / 2)})`,
+    "data-edge-id": edge.id,
+  });
+  road.style.setProperty("--player-color", `var(--color-player-${edge.owner})`);
+  // The three layers are the same stick, moved on screen (down, not along the road).
+  const stick = (className, dx, dy) =>
+    svgElement("rect", {
+      class: className,
+      x: -ROAD_LENGTH / 2,
+      y: -ROAD_WIDTH / 2,
+      width: ROAD_LENGTH,
+      height: ROAD_WIDTH,
+      rx: ROAD_CORNER,
+      transform: `translate(${dx} ${dy}) rotate(${angle})`,
+    });
+  road.append(
+    stick("road-shadow", ROAD_SHADOW.x, ROAD_SHADOW.y),
+    stick("road-side", 0, ROAD_DEPTH),
+    stick("road-top", 0, 0),
+  );
+  return road;
+}
+
+/**
+ * An empty vertex is a small circle. A building is a group with a house (settlement) or a
+ * bigger hall with a tower (city), in the colours of its owner, and a round click area.
+ * Both keep `vertex` and `data-vertex-id`, so clicks on them are handled the same way.
  */
 function drawVertex(vertex, center) {
-  if (vertex.owner === null) {
+  if (vertex.owner === null || vertex.owner === undefined) {
     return svgElement("circle", {
       class: "vertex",
       cx: round(center.x),
@@ -170,17 +322,30 @@ function drawVertex(vertex, center) {
       "data-vertex-id": vertex.id,
     });
   }
-  const kind = Object.hasOwn(BUILDING_SHAPES, vertex.building) ? vertex.building : "settlement";
-  const outline = BUILDING_SHAPES[kind]
-    .map(([dx, dy]) => `${round(center.x + dx)},${round(center.y + dy)}`)
-    .join(" ");
-  const building = svgElement("polygon", {
-    class: `vertex owned ${kind}`,
-    points: outline,
+  const kind = Object.hasOwn(BUILDING_PIECES, vertex.building) ? vertex.building : "settlement";
+  const building = svgElement("g", {
+    class: `vertex owned ${kind} player-${vertex.owner}`,
+    transform: `translate(${round(center.x)} ${round(center.y)})`,
     "data-vertex-id": vertex.id,
   });
   building.style.setProperty("--player-color", `var(--color-player-${vertex.owner})`);
+  building.append(
+    svgElement("circle", { class: "vertex-hit", r: PIECE_HIT_RADIUS }),
+    useElement(BUILDING_PIECES[kind], { class: "piece" }),
+  );
   return building;
+}
+
+/** "x,y x,y ..." for the points attribute of a polygon or polyline. */
+function pointList(points) {
+  return points.map((point) => `${round(point.x)},${round(point.y)}`).join(" ");
+}
+
+/** An instance of something in the sprite (a symbol or a group of index.html). */
+function useElement(id, attributes) {
+  const use = svgElement("use", attributes);
+  use.setAttribute("href", `#${id}`);
+  return use;
 }
 
 /** Creates an SVG element with the given attributes and optional text. */

@@ -3,18 +3,268 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- Every visible text comes from js/texts.js; main.js writes it on load. -->
+  <!-- Every visible text comes from js/texts.js; main.js and loader.js write it on load. -->
   <title></title>
   <!-- Empty icon: stops the browser from requesting /favicon.ico (404 in the console). -->
   <link rel="icon" href="data:,">
-  <link rel="stylesheet" href="css/styles.css">
+  <!-- The title font, asked for early: it is the first thing the loading screen shows. -->
+  <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
+  <!-- The ?v= number keeps a browser from mixing old and new files from its cache: raise it
+       in every link and script here whenever a file of css/ or js/ changes. -->
+  <link rel="stylesheet" href="css/styles.css?v=3">
+  <link rel="stylesheet" href="css/loader.css?v=3">
+  <!-- The texts load first: the loading screen already needs them. -->
+  <script src="js/texts.js?v=3"></script>
 </head>
 <body>
+  <!--
+    Board art, drawn for this game (no outside images). This hidden SVG holds everything
+    that board.js reuses: gradients, one texture per resource, a blur, one icon per
+    resource and the two pieces. It must live in the same document as the board for
+    url(#id) and <use> to work. Light always comes from the top left.
+    Colours of the pieces are not here: styles.css sets them per player (--piece-*).
+  -->
+  <svg class="sprite" width="0" height="0" aria-hidden="true" focusable="false">
+    <defs>
+      <!-- Relief of a tile: lit from the top left, shaded at the bottom right. -->
+      <linearGradient id="grad-tile" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.26"/>
+        <stop offset="0.45" stop-color="#FFFFFF" stop-opacity="0"/>
+        <stop offset="1" stop-color="#0B1A14" stop-opacity="0.22"/>
+      </linearGradient>
+
+      <!-- A cardboard number token: a little lighter where the light hits it. -->
+      <radialGradient id="grad-token" cx="0.38" cy="0.32" r="0.85">
+        <stop offset="0" stop-color="#FBFBF7"/>
+        <stop offset="1" stop-color="#DCE0D3"/>
+      </radialGradient>
+
+      <!-- Soft shadow under the tiles. Sizes are in hex units, like board.js. -->
+      <filter id="soft-shadow" x="-10%" y="-10%" width="120%" height="120%">
+        <feGaussianBlur stdDeviation="0.07"/>
+      </filter>
+
+      <!--
+        Textures: tone on tone, so they work on any resource colour. They are in hex units
+        (userSpaceOnUse), so they stay crisp at any board size.
+      -->
+      <pattern id="pat-brick" width="0.5" height="0.3" patternUnits="userSpaceOnUse">
+        <path d="M0 0H.5M0 .15H.5M.25 0V.15M0 .15V.3M.5 .15V.3" fill="none" stroke="#2A0E05" stroke-opacity="0.16" stroke-width="0.016"/>
+      </pattern>
+      <pattern id="pat-lumber" width="0.3" height="0.7" patternUnits="userSpaceOnUse">
+        <path d="M.06 0C.1 .2 .02 .45 .06 .7M.2 0C.16 .25 .24 .5 .2 .7" fill="none" stroke="#04140A" stroke-opacity="0.22" stroke-width="0.02"/>
+        <path d="M.13 0C.16 .3 .1 .5 .13 .7M.27 0C.3 .3 .24 .55 .27 .7" fill="none" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="0.016"/>
+      </pattern>
+      <pattern id="pat-wool" width="0.3" height="0.3" patternUnits="userSpaceOnUse">
+        <circle cx="0.08" cy="0.08" r="0.032" fill="#FFFFFF" fill-opacity="0.28"/>
+        <circle cx="0.23" cy="0.22" r="0.026" fill="#FFFFFF" fill-opacity="0.22"/>
+        <circle cx="0.24" cy="0.05" r="0.014" fill="#2A4A10" fill-opacity="0.14"/>
+        <circle cx="0.06" cy="0.24" r="0.014" fill="#2A4A10" fill-opacity="0.14"/>
+      </pattern>
+      <pattern id="pat-grain" width="0.2" height="0.2" patternUnits="userSpaceOnUse" patternTransform="rotate(28)">
+        <path d="M0 .05H.2" stroke="#5A3A05" stroke-opacity="0.18" stroke-width="0.024"/>
+        <path d="M0 .15H.2" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="0.018"/>
+      </pattern>
+      <pattern id="pat-ore" width="0.56" height="0.48" patternUnits="userSpaceOnUse">
+        <path d="M0 .24L.28 0L.56 .24L.28 .48ZM.28 0V.48M0 .24H.56" fill="none" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="0.014"/>
+      </pattern>
+      <pattern id="pat-desert" width="0.72" height="0.42" patternUnits="userSpaceOnUse">
+        <path d="M0 .12Q.18 .02 .36 .12T.72 .12" fill="none" stroke="#7B5A14" stroke-opacity="0.2" stroke-width="0.022" stroke-linecap="round"/>
+        <path d="M0 .33Q.18 .23 .36 .33T.72 .33" fill="none" stroke="#FFFFFF" stroke-opacity="0.28" stroke-width="0.022" stroke-linecap="round"/>
+      </pattern>
+
+      <!--
+        One icon per resource: solid silhouettes on a 24 x 24 grid, one visual weight,
+        no strokes. The colour comes from the element that uses them (fill).
+      -->
+      <symbol id="icon-brick" viewBox="0 0 24 24">
+        <rect x="2" y="4" width="9.4" height="5.2" rx="0.8"/>
+        <rect x="12.6" y="4" width="9.4" height="5.2" rx="0.8"/>
+        <rect x="2" y="10.4" width="4.7" height="5.2" rx="0.8"/>
+        <rect x="7.9" y="10.4" width="9.4" height="5.2" rx="0.8"/>
+        <rect x="18.5" y="10.4" width="3.5" height="5.2" rx="0.8"/>
+        <rect x="2" y="16.8" width="9.4" height="5.2" rx="0.8"/>
+        <rect x="12.6" y="16.8" width="9.4" height="5.2" rx="0.8"/>
+      </symbol>
+      <symbol id="icon-lumber" viewBox="0 0 24 24">
+        <path d="M12 1.5L16.8 8.5H14.6L19.2 15H15.9L21 21.2H13.4V23H10.6V21.2H3L8.1 15H4.8L9.4 8.5H7.2Z"/>
+      </symbol>
+      <symbol id="icon-wool" viewBox="0 0 24 24">
+        <circle cx="5.6" cy="12.6" r="3.3"/>
+        <circle cx="9" cy="9.4" r="3.8"/>
+        <circle cx="12.6" cy="10" r="3.5"/>
+        <circle cx="7.2" cy="15" r="3"/>
+        <circle cx="11.6" cy="15.4" r="3"/>
+        <circle cx="13.4" cy="13.4" r="2.8"/>
+        <ellipse cx="19.4" cy="12.8" rx="2.4" ry="3.3"/>
+        <ellipse cx="18.4" cy="9.4" rx="1" ry="1.8" transform="rotate(35 18.4 9.4)"/>
+        <rect x="5.2" y="17.4" width="1.5" height="5.2" rx="0.6"/>
+        <rect x="8" y="17.8" width="1.5" height="4.8" rx="0.6"/>
+        <rect x="12" y="17.8" width="1.5" height="4.8" rx="0.6"/>
+        <rect x="14.8" y="17.4" width="1.5" height="5.2" rx="0.6"/>
+      </symbol>
+      <symbol id="icon-grain" viewBox="0 0 24 24">
+        <rect x="11.2" y="8" width="1.6" height="15" rx="0.8"/>
+        <ellipse cx="12" cy="5.4" rx="1.7" ry="3.7"/>
+        <ellipse cx="8.4" cy="10.2" rx="1.6" ry="3.4" transform="rotate(-38 8.4 10.2)"/>
+        <ellipse cx="15.6" cy="10.2" rx="1.6" ry="3.4" transform="rotate(38 15.6 10.2)"/>
+        <ellipse cx="8.2" cy="15.2" rx="1.6" ry="3.4" transform="rotate(-38 8.2 15.2)"/>
+        <ellipse cx="15.8" cy="15.2" rx="1.6" ry="3.4" transform="rotate(38 15.8 15.2)"/>
+      </symbol>
+      <!-- A cut gem: six facets, each shrunk a little about its centre so thin gaps separate them. -->
+      <symbol id="icon-ore" viewBox="0 0 24 24">
+        <polygon points="7,5 2,10 8.5,10" transform="translate(5.83 8.33) scale(0.9) translate(-5.83 -8.33)"/>
+        <polygon points="7,5 17,5 15.5,10 8.5,10" transform="translate(12 7.5) scale(0.9) translate(-12 -7.5)"/>
+        <polygon points="17,5 22,10 15.5,10" transform="translate(18.17 8.33) scale(0.9) translate(-18.17 -8.33)"/>
+        <polygon points="2,10 8.5,10 12,21.5" transform="translate(7.5 13.83) scale(0.9) translate(-7.5 -13.83)"/>
+        <polygon points="8.5,10 15.5,10 12,21.5" transform="translate(12 13.83) scale(0.9) translate(-12 -13.83)"/>
+        <polygon points="15.5,10 22,10 12,21.5" transform="translate(16.5 13.83) scale(0.9) translate(-16.5 -13.83)"/>
+      </symbol>
+      <symbol id="icon-desert" viewBox="0 0 24 24">
+        <rect x="9.6" y="3" width="4.8" height="19" rx="2.4"/>
+        <rect x="4.4" y="11.2" width="6.4" height="3.2" rx="1.6"/>
+        <rect x="4.4" y="6.4" width="3.2" height="8" rx="1.6"/>
+        <rect x="13.2" y="8.6" width="6.4" height="3.2" rx="1.6"/>
+        <rect x="16.4" y="4.2" width="3.2" height="7.6" rx="1.6"/>
+        <rect x="5.6" y="21.4" width="12.8" height="1.6" rx="0.8"/>
+      </symbol>
+
+      <!--
+        Panel art, with the same rules as the resource icons (solid, 24 x 24, no strokes).
+        The emblem is the house of a player's plate. The road icon is a path: vertices joined by
+        edges, like the graph under the board; it is the only icon with a stroke, and it takes
+        its colour from the element that uses it. The six die faces share one base (lip, face,
+        relief); panel.js only picks the face by its value.
+      -->
+      <symbol id="icon-settlement" viewBox="0 0 24 24">
+        <path fill-rule="evenodd" d="M12 2.6 22.4 11.6 21 13.2 19.6 12V21.4H4.4V12L3 13.2 1.6 11.6ZM10 21.4V16H14V21.4Z"/>
+      </symbol>
+      <symbol id="icon-road" viewBox="0 0 24 24">
+        <path d="M4.2 16.6 9.4 8.2 14.6 16.2 19.8 7.6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="4.2" cy="16.6" r="2.6"/>
+        <circle cx="9.4" cy="8.2" r="2.6"/>
+        <circle cx="14.6" cy="16.2" r="2.6"/>
+        <circle cx="19.8" cy="7.6" r="2.6"/>
+      </symbol>
+
+      <g id="die-base">
+        <rect class="die-lip" x="1.5" y="3" width="21" height="20" rx="5"/>
+        <rect class="die-face" x="1.5" y="1.5" width="21" height="20" rx="5"/>
+        <rect x="1.5" y="1.5" width="21" height="20" rx="5" fill="url(#grad-tile)"/>
+      </g>
+      <symbol id="die-1" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="12" cy="11.5" r="2.3"/>
+      </symbol>
+      <symbol id="die-2" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="7" cy="16.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="6.5" r="2.3"/>
+      </symbol>
+      <symbol id="die-3" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="7" cy="16.5" r="2.3"/>
+        <circle class="die-pip" cx="12" cy="11.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="6.5" r="2.3"/>
+      </symbol>
+      <symbol id="die-4" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="7" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="7" cy="16.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="16.5" r="2.3"/>
+      </symbol>
+      <symbol id="die-5" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="7" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="12" cy="11.5" r="2.3"/>
+        <circle class="die-pip" cx="7" cy="16.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="16.5" r="2.3"/>
+      </symbol>
+      <symbol id="die-6" viewBox="0 0 24 24">
+        <use href="#die-base"/>
+        <circle class="die-pip" cx="7" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="7" cy="11.5" r="2.3"/>
+        <circle class="die-pip" cx="7" cy="16.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="6.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="11.5" r="2.3"/>
+        <circle class="die-pip" cx="17" cy="16.5" r="2.3"/>
+      </symbol>
+
+      <!--
+        The pieces, in hex units, with their base at the vertex (0, 0) and drawn 20 percent bigger. Front wall, side
+        wall and two roof faces, so they have volume. The settlement is a small house; the
+        city is a hall with a tower, bigger, so they differ by shape and size and not only
+        by colour. The faces take their tones from --piece-* (see .player-0 and .player-1).
+      -->
+      <g id="piece-settlement">
+        <g transform="scale(1.2)">
+          <ellipse class="pc-shadow" cx="0.03" cy="0.17" rx="0.25" ry="0.07"/>
+          <polygon class="pc-front" points="-0.17,-0.01 0.07,-0.01 0.07,0.17 -0.17,0.17"/>
+          <polygon class="pc-side" points="0.07,-0.01 0.19,-0.06 0.19,0.12 0.07,0.17"/>
+          <polygon class="pc-roof" points="-0.2,-0.01 -0.05,-0.21 0.09,-0.01"/>
+          <polygon class="pc-roof-side" points="-0.05,-0.21 0.09,-0.01 0.21,-0.06 0.07,-0.26"/>
+          <rect class="pc-door" x="-0.07" y="0.06" width="0.07" height="0.11"/>
+        </g>
+      </g>
+      <g id="piece-city">
+        <g transform="scale(1.2)">
+          <ellipse class="pc-shadow" cx="0.04" cy="0.22" rx="0.4" ry="0.09"/>
+          <polygon class="pc-front" points="-0.36,-0.22 -0.14,-0.22 -0.14,0.2 -0.36,0.2"/>
+          <polygon class="pc-side" points="-0.14,-0.22 -0.06,-0.26 -0.06,0.16 -0.14,0.2"/>
+          <polygon class="pc-roof" points="-0.39,-0.22 -0.25,-0.43 -0.11,-0.22"/>
+          <polygon class="pc-roof-side" points="-0.25,-0.43 -0.11,-0.22 -0.03,-0.26 -0.17,-0.47"/>
+          <rect class="pc-door" x="-0.29" y="-0.12" width="0.08" height="0.1"/>
+          <polygon class="pc-front" points="-0.14,0 0.2,0 0.2,0.2 -0.14,0.2"/>
+          <polygon class="pc-side" points="0.2,0 0.34,-0.05 0.34,0.15 0.2,0.2"/>
+          <polygon class="pc-roof" points="-0.17,0 0.03,-0.2 0.23,0"/>
+          <polygon class="pc-roof-side" points="0.03,-0.2 0.23,0 0.37,-0.05 0.17,-0.25"/>
+          <rect class="pc-door" x="0" y="0.07" width="0.08" height="0.13"/>
+        </g>
+      </g>
+    </defs>
+  </svg>
+
+  <!--
+    The loading screen (loader.js). It stays hidden if scripts do not run. The island is the
+    layout of the sample board in small, drawn for this game; each ring appears when one
+    thing is really loaded (styles, fonts, first board).
+  -->
+  <div id="loader" class="loader" hidden>
+    <svg class="loader-island" viewBox="-4.37 -4.03 8.74 8.22" aria-hidden="true" focusable="false">
+      <g class="loader-tile ring-0" style="--i: 0"><polygon class="loader-side" points="0.81,0.62 0.00,1.09 -0.81,0.62 -0.81,-0.31 0.00,-0.77 0.81,-0.31"/><polygon class="loader-face t-wool" points="0.81,0.46 0.00,0.93 -0.81,0.46 -0.81,-0.47 0.00,-0.93 0.81,-0.47"/></g>
+      <g class="loader-tile ring-1" style="--i: 0"><polygon class="loader-side" points="1.67,-0.88 0.87,-0.41 0.06,-0.88 0.06,-1.81 0.87,-2.27 1.67,-1.81"/><polygon class="loader-face t-grain" points="1.67,-1.04 0.87,-0.57 0.06,-1.04 0.06,-1.97 0.87,-2.43 1.67,-1.97"/></g>
+      <g class="loader-tile ring-1" style="--i: 1"><polygon class="loader-side" points="2.54,0.62 1.73,1.09 0.93,0.62 0.93,-0.31 1.73,-0.77 2.54,-0.31"/><polygon class="loader-face t-lumber" points="2.54,0.46 1.73,0.93 0.93,0.46 0.93,-0.47 1.73,-0.93 2.54,-0.47"/></g>
+      <g class="loader-tile ring-1" style="--i: 2"><polygon class="loader-side" points="1.67,2.12 0.87,2.59 0.06,2.12 0.06,1.19 0.87,0.73 1.67,1.19"/><polygon class="loader-face t-desert" points="1.67,1.96 0.87,2.43 0.06,1.96 0.06,1.03 0.87,0.57 1.67,1.03"/></g>
+      <g class="loader-tile ring-1" style="--i: 3"><polygon class="loader-side" points="-0.06,2.12 -0.87,2.59 -1.67,2.12 -1.67,1.19 -0.87,0.73 -0.06,1.19"/><polygon class="loader-face t-lumber" points="-0.06,1.96 -0.87,2.43 -1.67,1.96 -1.67,1.03 -0.87,0.57 -0.06,1.03"/></g>
+      <g class="loader-tile ring-1" style="--i: 4"><polygon class="loader-side" points="-0.93,0.62 -1.73,1.09 -2.54,0.62 -2.54,-0.31 -1.73,-0.77 -0.93,-0.31"/><polygon class="loader-face t-grain" points="-0.93,0.46 -1.73,0.93 -2.54,0.46 -2.54,-0.47 -1.73,-0.93 -0.93,-0.47"/></g>
+      <g class="loader-tile ring-1" style="--i: 5"><polygon class="loader-side" points="-0.06,-0.88 -0.87,-0.41 -1.67,-0.88 -1.67,-1.81 -0.87,-2.27 -0.06,-1.81"/><polygon class="loader-face t-grain" points="-0.06,-1.04 -0.87,-0.57 -1.67,-1.04 -1.67,-1.97 -0.87,-2.43 -0.06,-1.97"/></g>
+      <g class="loader-tile ring-2" style="--i: 0"><polygon class="loader-side" points="0.81,-2.38 0.00,-1.91 -0.81,-2.38 -0.81,-3.31 0.00,-3.77 0.81,-3.31"/><polygon class="loader-face t-wool" points="0.81,-2.54 0.00,-2.07 -0.81,-2.54 -0.81,-3.47 0.00,-3.93 0.81,-3.47"/></g>
+      <g class="loader-tile ring-2" style="--i: 1"><polygon class="loader-side" points="2.54,-2.38 1.73,-1.91 0.93,-2.38 0.93,-3.31 1.73,-3.77 2.54,-3.31"/><polygon class="loader-face t-brick" points="2.54,-2.54 1.73,-2.07 0.93,-2.54 0.93,-3.47 1.73,-3.93 2.54,-3.47"/></g>
+      <g class="loader-tile ring-2" style="--i: 2"><polygon class="loader-side" points="3.40,-0.88 2.60,-0.41 1.79,-0.88 1.79,-1.81 2.60,-2.27 3.40,-1.81"/><polygon class="loader-face t-ore" points="3.40,-1.04 2.60,-0.57 1.79,-1.04 1.79,-1.97 2.60,-2.43 3.40,-1.97"/></g>
+      <g class="loader-tile ring-2" style="--i: 3"><polygon class="loader-side" points="4.27,0.62 3.46,1.09 2.66,0.62 2.66,-0.31 3.46,-0.77 4.27,-0.31"/><polygon class="loader-face t-ore" points="4.27,0.46 3.46,0.93 2.66,0.46 2.66,-0.47 3.46,-0.93 4.27,-0.47"/></g>
+      <g class="loader-tile ring-2" style="--i: 4"><polygon class="loader-side" points="3.40,2.12 2.60,2.59 1.79,2.12 1.79,1.19 2.60,0.73 3.40,1.19"/><polygon class="loader-face t-brick" points="3.40,1.96 2.60,2.43 1.79,1.96 1.79,1.03 2.60,0.57 3.40,1.03"/></g>
+      <g class="loader-tile ring-2" style="--i: 5"><polygon class="loader-side" points="2.54,3.62 1.73,4.09 0.93,3.62 0.93,2.69 1.73,2.23 2.54,2.69"/><polygon class="loader-face t-wool" points="2.54,3.46 1.73,3.93 0.93,3.46 0.93,2.53 1.73,2.07 2.54,2.53"/></g>
+      <g class="loader-tile ring-2" style="--i: 6"><polygon class="loader-side" points="0.81,3.62 0.00,4.09 -0.81,3.62 -0.81,2.69 0.00,2.23 0.81,2.69"/><polygon class="loader-face t-grain" points="0.81,3.46 0.00,3.93 -0.81,3.46 -0.81,2.53 0.00,2.07 0.81,2.53"/></g>
+      <g class="loader-tile ring-2" style="--i: 7"><polygon class="loader-side" points="-0.93,3.62 -1.73,4.09 -2.54,3.62 -2.54,2.69 -1.73,2.23 -0.93,2.69"/><polygon class="loader-face t-lumber" points="-0.93,3.46 -1.73,3.93 -2.54,3.46 -2.54,2.53 -1.73,2.07 -0.93,2.53"/></g>
+      <g class="loader-tile ring-2" style="--i: 8"><polygon class="loader-side" points="-1.79,2.12 -2.60,2.59 -3.40,2.12 -3.40,1.19 -2.60,0.73 -1.79,1.19"/><polygon class="loader-face t-lumber" points="-1.79,1.96 -2.60,2.43 -3.40,1.96 -3.40,1.03 -2.60,0.57 -1.79,1.03"/></g>
+      <g class="loader-tile ring-2" style="--i: 9"><polygon class="loader-side" points="-2.66,0.62 -3.46,1.09 -4.27,0.62 -4.27,-0.31 -3.46,-0.77 -2.66,-0.31"/><polygon class="loader-face t-wool" points="-2.66,0.46 -3.46,0.93 -4.27,0.46 -4.27,-0.47 -3.46,-0.93 -2.66,-0.47"/></g>
+      <g class="loader-tile ring-2" style="--i: 10"><polygon class="loader-side" points="-1.79,-0.88 -2.60,-0.41 -3.40,-0.88 -3.40,-1.81 -2.60,-2.27 -1.79,-1.81"/><polygon class="loader-face t-brick" points="-1.79,-1.04 -2.60,-0.57 -3.40,-1.04 -3.40,-1.97 -2.60,-2.43 -1.79,-1.97"/></g>
+      <g class="loader-tile ring-2" style="--i: 11"><polygon class="loader-side" points="-0.93,-2.38 -1.73,-1.91 -2.54,-2.38 -2.54,-3.31 -1.73,-3.77 -0.93,-3.31"/><polygon class="loader-face t-ore" points="-0.93,-2.54 -1.73,-2.07 -2.54,-2.54 -2.54,-3.47 -1.73,-3.93 -0.93,-3.47"/></g>
+    </svg>
+    <p id="loader-title" class="loader-title"></p>
+    <button id="loader-skip" class="loader-skip" type="button"></button>
+    <p id="loader-status" class="visually-hidden" role="status"></p>
+  </div>
+  <!-- Runs right away, so the screen is up before the rest of the page is read. -->
+  <script src="js/loader.js?v=3"></script>
+
   <div class="app">
     <!--
-      One panel next to the board: title, button, then the status: winner, turn, phase and
-      dice, one card per player, and messages. panel.js fills the status from the game
-      state; the elements that start hidden only show when the state has that field.
+      One panel next to the board: title, button, then the status: winner, turn and phase,
+      dice, one card per player, and the message tray. panel.js fills the status from the
+      game state; the elements that start hidden only show when the state has that field.
       On narrow screens the panel is split around the board (see styles.css).
     -->
     <div class="panel">
@@ -27,18 +277,33 @@
       </div>
 
       <div class="status">
-        <p id="winner" class="winner" role="status" hidden></p>
-        <p id="current-player"></p>
-        <div id="game-info" class="game-info" hidden>
-          <p id="phase" class="phase" hidden></p>
-          <p id="dice" class="dice" hidden></p>
+        <!-- The result: only when the game is over. -->
+        <p id="winner" class="winner" role="status" hidden>
+          <span id="winner-mark" class="plate-mark" hidden>
+            <svg class="plate-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-settlement"/></svg>
+          </span>
+          <span id="winner-text"></span>
+        </p>
+        <!-- Whose turn it is and what happens now: the amber strip. -->
+        <div id="turn" class="turn" hidden>
+          <span id="turn-mark" class="plate-mark" hidden>
+            <svg class="plate-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-settlement"/></svg>
+          </span>
+          <div class="turn-text">
+            <p id="current-player" class="turn-player" hidden></p>
+            <p id="phase" class="turn-phase" hidden></p>
+          </div>
         </div>
+        <p id="dice" class="dice" hidden></p>
         <div id="players" class="players"></div>
+        <!-- Empty on purpose (no whitespace): the CSS tells an empty tray from a full one. -->
         <div id="messages" aria-live="polite"></div>
       </div>
     </div>
 
     <main class="stage">
+      <!-- The sea: a drifting texture behind the board (decoration only). -->
+      <div class="sea" aria-hidden="true"></div>
       <!--
         game/ sends x, y and the web only scales and draws: board.js draws inside
         #board-layer and fits the viewBox to the board it receives.
@@ -49,11 +314,12 @@
     </main>
   </div>
 
-  <script src="js/texts.js"></script>
-  <script src="js/api.js"></script>
-  <script src="js/sample-game.js"></script>
-  <script src="js/board.js"></script>
-  <script src="js/panel.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/api.js?v=3"></script>
+  <script src="js/sample-game.js?v=3"></script>
+  <script src="js/board.js?v=3"></script>
+  <script src="js/panel.js?v=3"></script>
+  <script src="js/state-diff.js?v=3"></script>
+  <script src="js/motion.js?v=3"></script>
+  <script src="js/main.js?v=3"></script>
 </body>
 </html>

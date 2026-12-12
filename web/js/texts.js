@@ -7,6 +7,7 @@ const TEXTS = {
   title: "Catan Web",
   newGame: "Nueva partida",
   loading: "Cargando…",
+  loaderSkip: "Haz clic para empezar",
   boardLabel: "Tablero",
   sampleNotice: "Este es un tablero de ejemplo. Pulsa «Nueva partida» para empezar.",
   createGameFirst: "Primero crea una partida con «Nueva partida».",
@@ -38,9 +39,11 @@ const TEXTS = {
   // Labels of the player panel.
   resourcesTitle: "Recursos",
   victoryPoints: "Puntos de victoria",
+  victoryProgress: (points, goal) => `${points} de ${goal} puntos de victoria`, // name of the row of pegs
   longestRoad: "Carretera más larga",
   dice: "Dados",
   diceRoll: (first, second) => `${first} + ${second} = ${first + second}`,
+  diceTotal: (total) => `= ${total}`,
 
   resources: {
     brick: "Ladrillo",

@@ -1,10 +1,13 @@
 /*
   Entry point: puts the texts on the page, draws the sample game with render(), handles
-  the "new game" button (B2) and places settlements by clicking vertices (B4).
+  the "new game" button (B2) and places settlements by clicking vertices (B4). Then it tells
+  the loading screen (loader.js) that the first board is there.
 */
 
 // The game on screen, as the API sent it. null while the sample board is shown.
 let currentGame = null;
+// The state render() drew last, to tell what changed in the next one. null before the first.
+let shownGame = null;
 // True while a settlement request is running, so a double click sends only one.
 let isPlacing = false;
 
@@ -34,10 +37,21 @@ function showError(error) {
   showMessages(errorMessages(error.codes ?? ["UNKNOWN_ERROR"]), "message-error");
 }
 
-/** The only place that draws a game state: the board and the panel, always together. */
+/**
+ * The only place that draws a game state: the board and the panel, always together. Both are
+ * drawn complete and at once; then only what differs from the previous state gets a motion.
+ */
 function render(state) {
   renderBoard(state);
   renderPanel(state);
+  const previous = shownGame;
+  shownGame = state;
+  try {
+    animateChanges(diffStates(previous, state));
+  } catch (error) {
+    // Motion is decoration: if it fails, the game goes on.
+    console.error(error);
+  }
 }
 
 /** Keeps `game` as the current one and draws it. */
@@ -46,9 +60,19 @@ function showGame(game) {
   render(game);
 }
 
+/**
+ * Marks the button as busy while a request runs, or ready again. `disabled` keeps it to
+ * one request at a time; the class and aria-busy are what styles.css and screen readers use.
+ */
+function setButtonBusy(button, busy) {
+  button.disabled = busy;
+  button.classList.toggle("is-loading", busy);
+  button.setAttribute("aria-busy", String(busy));
+}
+
 async function startNewGame() {
   const button = document.getElementById("new-game-btn");
-  button.disabled = true; // one request at a time
+  setButtonBusy(button, true);
   showMessages([TEXTS.loading]);
   try {
     showGame(await createGame());
@@ -56,7 +80,7 @@ async function startNewGame() {
   } catch (error) {
     showError(error);
   } finally {
-    button.disabled = false;
+    setButtonBusy(button, false);
   }
 }
 
@@ -103,4 +127,6 @@ document.addEventListener("DOMContentLoaded", () => {
   document.getElementById("board").addEventListener("click", handleBoardClick);
   render(SAMPLE_GAME);
   showMessages([TEXTS.sampleNotice]);
+  // The loading screen waits for this first board; when it leaves, the board makes its entrance.
+  window.appLoader?.initialStateReady(enterBoard);
 });
