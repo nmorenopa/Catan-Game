@@ -1,5 +1,5 @@
 /*
-  Catan Discreto - base styles (B1)
+  Catan Web - base styles (B1)
 
   Visual idea: an island chart. A flat deep-sea board panel, resource-coloured land,
   and graph nodes (vertices) on top. System fonts only.
@@ -61,6 +61,11 @@
 /* ---------- Base ---------- */
 *, *::before, *::after {
   box-sizing: border-box;
+}
+
+/* Our display rules (flex, grid) would otherwise win over the hidden attribute. */
+[hidden] {
+  display: none !important;
 }
 
 body {
@@ -192,6 +197,26 @@ body {
   font-size: 0.46px;
 }
 
+/*
+  Graph edges. Without an owner: a thin, discreet line over the hex borders. With an owner
+  (a road): thick, in the colour of the player (board.js sets --player-color). The dark
+  halo keeps a light road readable on the light hexes (cyan on wool is only 1.8:1).
+  B9 will use data-edge-id to make them clickable.
+*/
+.edge {
+  stroke: var(--color-ink);
+  stroke-opacity: 0.3;
+  stroke-width: 0.03;
+  stroke-linecap: round;
+}
+
+.edge.owned {
+  stroke: var(--player-color, var(--color-ink));
+  stroke-opacity: 1;
+  stroke-width: 0.17;
+  filter: drop-shadow(0 0 0.03px var(--color-ink));
+}
+
 /* Graph nodes. Unowned vertices invite a click; owned ones show their player. */
 .vertex {
   fill: var(--color-paper);
@@ -222,6 +247,27 @@ body {
   fill: var(--player-color, var(--color-ink));
   stroke: var(--color-paper);
   stroke-width: 0.07;
+}
+
+/*
+  Buildings (board.js draws them as polygons): the settlement is a small house and the
+  city a bigger house with a tower, so they differ by shape and size, not only by colour.
+  The dark halo, like the roads', keeps them readable on light hexes.
+*/
+.vertex.settlement,
+.vertex.city {
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 0.03px var(--color-ink));
+}
+
+.vertex.city {
+  stroke-width: 0.08;
+}
+
+/* A bigger shape needs a smaller hover zoom than the 1.6 of an empty vertex. */
+.vertex.owned:hover,
+.vertex.owned:focus-visible {
+  transform: scale(1.15);
 }
 
 /* Put a player class on an element to give it that player's colour. */
@@ -315,6 +361,171 @@ body {
   }
 }
 
+/* ---------- Status: winner, phase, dice and players (B7) ---------- */
+.winner {
+  margin: 0;
+  padding: 0.8rem 1rem;
+  border: 2px solid var(--color-ink);
+  border-left: 0.5rem solid var(--player-color, var(--color-ink));
+  border-radius: 0.75rem;
+  background: var(--color-highlight);
+  font-family: var(--font-display);
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  animation: message-in 0.18s ease-out;
+}
+
+/* Phase and dice: a pill and a short line. */
+.game-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.9rem;
+}
+
+.phase,
+.dice {
+  margin: 0;
+}
+
+.phase {
+  padding: 0.15rem 0.8rem;
+  border-radius: 999px;
+  background: var(--color-sea);
+  color: var(--color-paper);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.dice {
+  display: flex;
+  gap: 0.5rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-label {
+  font-weight: 500;
+}
+
+/* One card per player: two columns when the panel is wide enough (narrow screens). */
+.players {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.5rem), 1fr));
+  gap: 0.6rem;
+}
+
+.player-card {
+  padding: 0.55rem 0.75rem 0.7rem;
+  border: 2px solid var(--color-line);
+  border-left: 0.4rem solid var(--player-color, var(--color-ink));
+  border-radius: 0.75rem;
+  background: var(--color-paper);
+}
+
+/* The player with the turn: dark frame and a tinted background (the dot alone is not enough). */
+.player-card.current {
+  border-color: var(--color-ink);
+  border-left-color: var(--player-color, var(--color-ink));
+  background: var(--color-foam);
+}
+
+.player-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+}
+
+.player-name {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+/* Player dot, as in the turn strip: ink ring so cyan stays visible on a pale background. */
+.player-name::before {
+  content: "";
+  flex: none;
+  width: 0.9rem;
+  height: 0.9rem;
+  border-radius: 50%;
+  background: var(--player-color, var(--color-ink));
+  box-shadow: 0 0 0 2px var(--color-ink);
+}
+
+.player-points,
+.player-road {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.stat-value {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.player-points .stat-value {
+  font-size: 1.15rem;
+}
+
+/* Only shown for the holder (or as a length): the card grows by one line. */
+.player-road {
+  margin-top: 0.1rem;
+}
+
+.player-road .stat-value {
+  color: var(--color-sea);
+}
+
+/* Resources: name on the left and amount on the right, as many columns as fit. */
+.resource-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.6rem, 1fr));
+  gap: 0.25rem 0.75rem;
+  margin: 0.45rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.resource {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.85rem;
+}
+
+/* A square in the colour of the resource, like the hexes. */
+.resource::before {
+  content: "";
+  flex: none;
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 0.15rem;
+  background: var(--resource-color, var(--color-desert));
+  box-shadow: 0 0 0 1.5px var(--color-ink);
+}
+
+.resource-name {
+  flex: 1;
+  min-width: 0;
+}
+
+.resource-count {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
 /* ---------- Wide screens ---------- */
 /*
   The board and the panel form one block: same height, centred together. The panel is
@@ -332,6 +543,8 @@ body {
 
   .app {
     grid-template-columns: var(--board-size) var(--panel-width);
+    /* A fixed row: the panel never makes the page taller than the board (it scrolls instead). */
+    grid-template-rows: var(--board-size);
     grid-template-areas: "board panel";
     align-items: stretch;
     align-content: center;
@@ -366,11 +579,64 @@ body {
     min-height: 0;
     padding-top: var(--space);
     border-top: 2px solid var(--color-line);
+    overflow-y: auto; /* on a short screen the cards scroll instead of spilling out */
   }
 
   #messages {
     flex: 1 1 0;
     overflow-y: auto;
+  }
+}
+
+/*
+  Short wide screens (a laptop window): the same panel with tighter spacing, so the cards
+  and the messages fit next to the board without scrolling.
+*/
+@media (min-width: 40rem) and (min-aspect-ratio: 6/5) and (max-height: 840px) {
+  .panel {
+    gap: 0.6rem;
+    padding: 0.8rem 1rem;
+  }
+
+  .app-title {
+    font-size: 1.9rem;
+  }
+
+  .btn {
+    min-height: 2.4rem;
+  }
+
+  .status {
+    gap: 0.5rem;
+    padding-top: 0.6rem;
+  }
+
+  #current-player {
+    min-height: 2.4rem;
+    padding-block: 0.25rem;
+  }
+
+  #messages {
+    min-height: 3.4rem;
+    padding: 0.4rem;
+  }
+
+  .message,
+  .message-error {
+    padding: 0.5rem 0.75rem;
+  }
+
+  .players {
+    gap: 0.45rem;
+  }
+
+  .player-card {
+    padding: 0.4rem 0.65rem 0.5rem;
+  }
+
+  .resource-list {
+    margin-top: 0.3rem;
+    gap: 0.1rem 0.75rem;
   }
 }
 

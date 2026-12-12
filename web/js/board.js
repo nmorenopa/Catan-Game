@@ -1,5 +1,5 @@
 /*
-  Board drawing (B3).
+  Board drawing (B3, B6).
 
   renderBoard(game) draws a game state (the JSON contract of GET /api/games/{id})
   inside <g id="board-layer">. It computes no board geometry: hex centres and vertex
@@ -12,16 +12,25 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 // scale game/ uses. styles.css uses the same unit for strokes and text.
 const BOARD_MARGIN = 0.6;
 const VERTEX_RADIUS = 0.14;
-const SETTLEMENT_RADIUS = 0.2;
 const TOKEN_RADIUS = 0.36;
+
+// Outlines of the buildings, as [x, y] offsets from the vertex, in hex units: a house for
+// the settlement and a bigger one with a tower for the city, so they differ by shape
+// and size, not only by colour.
+const BUILDING_SHAPES = {
+  settlement: [[-0.2, 0.2], [-0.2, -0.03], [0, -0.23], [0.2, -0.03], [0.2, 0.2]],
+  city: [[-0.32, 0.26], [-0.32, -0.06], [-0.16, -0.3], [0, -0.06], [0.32, -0.06], [0.32, 0.26]],
+};
 
 // Highlighted like in the real game: after 7, the most likely rolls.
 const FREQUENT_NUMBERS = [6, 8];
 
 /**
- * Draws the hexes, their number tokens and the vertices of `game` inside
- * #board-layer, and fits the SVG viewBox to the received coordinates.
+ * Draws the hexes, their number tokens, the edges (roads) and the vertices (buildings)
+ * of `game` inside #board-layer, and fits the SVG viewBox to the received coordinates.
  * Only #board-layer is emptied; the rest of the SVG is left alone.
+ * A game in the old shape (no `building`, no edge owners) is drawn too: a vertex with
+ * an owner and no `building` is a settlement.
  */
 function renderBoard(game) {
   const svg = document.getElementById("board");
@@ -37,9 +46,10 @@ function renderBoard(game) {
 
   fitViewBox(svg, [...game.hexes, ...game.vertices].map(toView));
 
-  // Three groups so the drawing order is fixed: land, then tokens, then vertices on top.
+  // Four groups so the drawing order is fixed: land, tokens, edges, then vertices on top.
   const hexGroup = svgElement("g", { class: "hexes" });
   const tokenGroup = svgElement("g", { class: "tokens" });
+  const edgeGroup = svgElement("g", { class: "edges" });
   const vertexGroup = svgElement("g", { class: "vertices" });
 
   for (const hex of game.hexes) {
@@ -48,11 +58,20 @@ function renderBoard(game) {
       tokenGroup.append(drawToken(hex.number, toView(hex)));
     }
   }
+  // An edge has no coordinates of its own: it joins the two vertices it names.
+  const vertexPoints = new Map(game.vertices.map((vertex) => [vertex.id, toView(vertex)]));
+  for (const edge of game.edges ?? []) {
+    const from = vertexPoints.get(edge.a);
+    const to = vertexPoints.get(edge.b);
+    if (from !== undefined && to !== undefined) {
+      edgeGroup.append(drawEdge(edge, from, to));
+    }
+  }
   for (const vertex of game.vertices) {
-    vertexGroup.append(drawVertex(vertex, toView(vertex)));
+    vertexGroup.append(drawVertex(vertex, vertexPoints.get(vertex.id)));
   }
 
-  layer.append(hexGroup, tokenGroup, vertexGroup);
+  layer.append(hexGroup, tokenGroup, edgeGroup, vertexGroup);
 }
 
 /**
@@ -119,19 +138,49 @@ function drawToken(number, center) {
   return token;
 }
 
-function drawVertex(vertex, center) {
-  const isOwned = vertex.owner !== null;
-  const circle = svgElement("circle", {
-    class: isOwned ? "vertex owned" : "vertex",
-    cx: round(center.x),
-    cy: round(center.y),
-    r: isOwned ? SETTLEMENT_RADIUS : VERTEX_RADIUS,
-    "data-vertex-id": vertex.id,
+/** A road if the edge has an owner, otherwise a thin line (B9 will make it clickable). */
+function drawEdge(edge, from, to) {
+  const isOwned = edge.owner !== null;
+  const line = svgElement("line", {
+    class: isOwned ? "edge owned" : "edge",
+    x1: round(from.x),
+    y1: round(from.y),
+    x2: round(to.x),
+    y2: round(to.y),
+    "data-edge-id": edge.id,
   });
   if (isOwned) {
-    circle.style.setProperty("--player-color", `var(--color-player-${vertex.owner})`);
+    line.style.setProperty("--player-color", `var(--color-player-${edge.owner})`);
   }
-  return circle;
+  return line;
+}
+
+/**
+ * An empty vertex is a small circle. A building is a house (settlement) or a bigger
+ * house with a tower (city), in the colour of its owner. Both keep `vertex` and
+ * `data-vertex-id`, so clicks on them are handled the same way.
+ */
+function drawVertex(vertex, center) {
+  if (vertex.owner === null) {
+    return svgElement("circle", {
+      class: "vertex",
+      cx: round(center.x),
+      cy: round(center.y),
+      r: VERTEX_RADIUS,
+      "data-vertex-id": vertex.id,
+    });
+  }
+  const kind = Object.hasOwn(BUILDING_SHAPES, vertex.building) ? vertex.building : "settlement";
+  const outline = BUILDING_SHAPES[kind]
+    .map(([dx, dy]) => `${round(center.x + dx)},${round(center.y + dy)}`)
+    .join(" ");
+  const building = svgElement("polygon", {
+    class: `vertex owned ${kind}`,
+    points: outline,
+    "data-vertex-id": vertex.id,
+  });
+  building.style.setProperty("--player-color", `var(--color-player-${vertex.owner})`);
+  return building;
 }
 
 /** Creates an SVG element with the given attributes and optional text. */
