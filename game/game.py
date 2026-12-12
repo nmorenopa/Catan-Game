@@ -3,10 +3,10 @@ import secrets
 
 from game.board import Board, Edge
 from game.coordinates import Cube
-from game.costs import COSTS, ROAD, empty_inventory, pay, receive
+from game.costs import CITY, COSTS, ROAD, SETTLEMENT, empty_inventory, pay, receive
 from game.dice import hexes_by_number
 from game.resources import deal
-from game.rules import validate_cost, validate_road, validate_settlement
+from game.rules import validate_city, validate_cost, validate_road, validate_settlement
 from game.scoring import longest_road_holder, road_lengths, scores, winner
 
 # Error codes
@@ -109,17 +109,52 @@ class Game:
             raise IllegalMove([WRONG_PHASE])
 
     def place_settlement(self, player: int, vertex: Cube) -> None:
-        """Validate turn, phase and board rules before placing a settlement.
+        """Place a settlement: free in setup (then its road comes), paying its cost in build.
 
-        In setup the turn does not advance yet: the player must place its road first."""
-        self._require(player, SETUP)  # N9 will also allow BUILD, paying the cost
-        if self._pending_settlement is not None:
-            raise IllegalMove([WRONG_PHASE])  # the previous settlement still needs its road
-        errors = validate_settlement(self.board, self.settlements, player, vertex)
+        Raises ValueError if vertex is not a vertex of the board."""
+        self._require(player, SETUP, BUILD)
+        if self.phase == SETUP:
+            if self._pending_settlement is not None:
+                raise IllegalMove([WRONG_PHASE])
+            errors = validate_settlement(self.board, self.settlements, player, vertex)
+        else:
+            errors = validate_settlement(
+                self.board,
+                self.settlements,
+                player,
+                vertex,
+                roads=self.roads,
+                initial=False,
+            ) + validate_cost(self.inventories[player], COSTS[SETTLEMENT])
         if errors:
             raise IllegalMove(errors)
+
         self.settlements[vertex] = player
-        self._pending_settlement = vertex
+        if self.phase == SETUP:
+            self._pending_settlement = vertex
+        else:
+            self.inventories[player] = pay(self.inventories[player], COSTS[SETTLEMENT])
+            self._update_longest_road()
+            self.check_winner()
+
+    def upgrade_to_city(self, player: int, vertex: Cube) -> None:
+        """Turn a settlement of player into a city: 1 point becomes 2, and it collects 2 cards.
+
+        Raises ValueError if vertex is not a vertex of the board."""
+        self._require(player, BUILD)
+        errors = validate_city(
+            self.board,
+            self.settlements,
+            self.cities,
+            player,
+            vertex,
+        ) + validate_cost(self.inventories[player], COSTS[CITY])
+        if errors:
+            raise IllegalMove(errors)
+
+        self.cities.add(vertex)  # the owner in self.settlements stays the same
+        self.inventories[player] = pay(self.inventories[player], COSTS[CITY])
+        self.check_winner()
 
     def place_road(self, player: int, edge: Edge) -> None:
         """Place a road: free beside the new settlement in setup, paying its cost in build.

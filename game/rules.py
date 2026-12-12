@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from game.board import Board, Edge
 from game.coordinates import Cube
@@ -10,29 +10,60 @@ DISTANCE_RULE = "DISTANCE_RULE"
 EDGE_OCCUPIED = "EDGE_OCCUPIED"
 NOT_CONNECTED = "NOT_CONNECTED"
 NOT_ENOUGH_RESOURCES = "NOT_ENOUGH_RESOURCES"
+NO_SETTLEMENT_TO_UPGRADE = "NO_SETTLEMENT_TO_UPGRADE"
 
 
 def validate_settlement(
     board: Board,
-    settlements: dict[Cube, int],
+    settlements: Mapping[Cube, int],
     player: int,
-    vertex: Cube
-) ->list[str]:
-    """Return a list of violated rule codes for placing a settlement (an empty list means a valid move).
-    The `player` parameter is not used yet; it is reserved for upcoming rules r and s."""
-    
+    vertex: Cube,
+    roads: Mapping[Edge, int] | None = None,
+    initial: bool = True,
+) -> list[str]:
+    """Violated rule codes for a settlement on vertex v (an empty list means a valid move).
+
+    Propositional logic: Can(j, v) = p and q and (r or s), with
+      p: v is free,
+      q: no neighbor of v holds a building (the distance rule: the settlements
+         form an independent set of the board graph),
+      r: v touches a road of j,
+      s: the game is in the initial phase.
+
+    Raises ValueError if vertex is not a vertex of the board."""
+    neighbors = board.neighbors(vertex)
     errors: list[str] = []
-    
+
     if vertex in settlements:
         errors.append(VERTEX_OCCUPIED)
-    
-    neighbors = board.neighbors(vertex)
-    keys_settlements = settlements.keys()
-    
-    if not neighbors.isdisjoint(keys_settlements):
+
+    if not neighbors.isdisjoint(settlements):
         errors.append(DISTANCE_RULE)
-    
+
+    active_roads = roads or {}
+    r = any(active_roads.get(frozenset({vertex, w})) == player for w in neighbors)
+    s = initial
+    if not (r or s):
+        errors.append(NOT_CONNECTED)
+
     return errors
+
+
+def validate_city(
+    board: Board,
+    settlements: Mapping[Cube, int],
+    cities: Collection[Cube],
+    player: int,
+    vertex: Cube,
+) -> list[str]:
+    """[NO_SETTLEMENT_TO_UPGRADE] unless v holds a settlement of j that is not a city yet:
+    settlements(v) = j and v not in cities.
+
+    Raises ValueError if vertex is not a vertex of the board."""
+    board.neighbors(vertex)  # only to raise ValueError on a vertex off the board
+    if settlements.get(vertex) != player or vertex in cities:
+        return [NO_SETTLEMENT_TO_UPGRADE]
+    return []
 
 
 def validate_road(
