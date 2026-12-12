@@ -2,6 +2,7 @@ import secrets
 
 from game.board import Board
 from game.coordinates import Cube
+from game.costs import empty_inventory
 from game.resources import deal
 from game.rules import validate_settlement
 
@@ -30,6 +31,9 @@ class Game:
             seed = secrets.randbits(32)
         self.resources, self.numbers = deal(self.board, seed)
         self.num_players: int = num_players
+        self.inventories: list[dict[str, int]] = [
+            empty_inventory() for _ in range(num_players)
+        ]
         self.settlements: dict[Cube, int] = {}
         self.turn_index: int = 0
 
