@@ -8,6 +8,17 @@ const TEXTS = {
   newGame: "Nueva partida",
   loading: "Cargando…",
   loaderSkip: "Haz clic para empezar",
+  loaderRetry: "Reintentar",
+
+  // The game in Python, run in the browser where there is no server (Pyodide, on GitHub
+  // Pages): what the loading screen says while each part loads, and if it cannot.
+  engine: {
+    python: "Descargando Python…",
+    pydantic: "Cargando pydantic…",
+    rules: "Cargando las reglas del juego…",
+    failed: "No se pudo cargar el juego. Revisa tu conexión a internet y vuelve a intentarlo.",
+  },
+
   boardLabel: "Tablero",
   sampleNotice: "Este es un tablero de ejemplo. Pulsa «Nueva partida» para empezar.",
   createGameFirst: "Primero crea una partida con «Nueva partida».",
@@ -60,6 +71,35 @@ const TEXTS = {
     close: "Ver el tablero",
   },
 
+  // The analysis tools (B11): questions about the board, which change nothing.
+  analysis: {
+    toolsLabel: "Herramientas de análisis",
+    path: "Camino más corto",
+    network: "Red mínima aproximada (Kruskal y Prim)",
+    networkHelp:
+      "Árbol recubridor mínimo de la clausura métrica: a lo sumo el doble de la red más corta. No tiene en cuenta las carreteras de los rivales.",
+    byDijkstra: "Calculado con Dijkstra",
+    pickStart: "Elige la intersección de origen.",
+    pickEnd: "Elige la intersección de destino.",
+    roadsMissing: (cost) => {
+      if (cost === 0) {
+        return "Ya están conectados con tus carreteras.";
+      }
+      return cost === 1 ? "Te falta 1 carretera (línea discontinua)." : `Te faltan ${cost} carreteras (líneas discontinuas).`;
+    },
+    picked: (count) => {
+      if (count < 2) {
+        return count === 0 ? "Elige dos o más intersecciones." : "1 intersección elegida. Elige al menos otra.";
+      }
+      return `${count} intersecciones elegidas. Pulsa «Calcular».`;
+    },
+    edges: (count) => (count === 1 ? "Red de 1 arista." : `Red de ${count} aristas.`),
+    mine: "Mis construcciones",
+    compute: "Calcular",
+    clear: "Limpiar",
+    noBuildings: "Todavía no tienes construcciones.",
+  },
+
   // Help of the build buttons: what each piece costs (game/costs.py charges it).
   costs: {
     settlement: "Cuesta 1 ladrillo + 1 madera + 1 lana + 1 trigo.",
@@ -101,9 +141,9 @@ const TEXTS = {
     desert: "Desierto",
   },
 
-  // One message per error code of the contract, plus the two of the client
-  // (NETWORK_ERROR and UNKNOWN_ERROR). UNKNOWN_ERROR is also what api.js shows for
-  // any code that is not listed here.
+  // One message per error code of the contract, plus the three of the client
+  // (NETWORK_ERROR, ENGINE_UNAVAILABLE and UNKNOWN_ERROR). UNKNOWN_ERROR is also what
+  // api.js shows for any code that is not listed here.
   errors: {
     VERTEX_OCCUPIED: "Esa intersección ya está ocupada.",
     DISTANCE_RULE: "Regla de distancia: no puede haber otro poblado en una intersección vecina.",
@@ -120,6 +160,7 @@ const TEXTS = {
     EDGE_NOT_FOUND: "Ese borde no existe en el tablero.",
     SAME_RESOURCE: "No puedes cambiar un recurso por el mismo recurso.",
     NETWORK_ERROR: "No hay conexión con el servidor. Revisa que esté encendido e inténtalo de nuevo.",
+    ENGINE_UNAVAILABLE: "El juego no se pudo cargar. Revisa tu conexión a internet y recarga la página.",
     UNKNOWN_ERROR: "Algo salió mal. Inténtalo de nuevo.",
   },
 };

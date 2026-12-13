@@ -11,10 +11,10 @@
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <!-- The ?v= number keeps a browser from mixing old and new files from its cache: raise it
        in every link and script here whenever a file of css/ or js/ changes. -->
-  <link rel="stylesheet" href="css/styles.css?v=7">
-  <link rel="stylesheet" href="css/loader.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=10">
+  <link rel="stylesheet" href="css/loader.css?v=10">
   <!-- The texts load first: the loading screen already needs them. -->
-  <script src="js/texts.js?v=7"></script>
+  <script src="js/texts.js?v=10"></script>
 </head>
 <body>
   <!--
@@ -228,8 +228,8 @@
 
   <!--
     The loading screen (loader.js). It stays hidden if scripts do not run. The island is the
-    layout of the sample board in small, drawn for this game; each ring appears when one
-    thing is really loaded (styles, fonts, first board).
+    layout of the sample board in small, drawn for this game; it grows as things really load
+    (styles, fonts, first board and, without a server, the game in Python: pyodide.js).
   -->
   <div id="loader" class="loader" hidden>
     <svg class="loader-island" viewBox="-4.37 -4.03 8.74 8.22" aria-hidden="true" focusable="false">
@@ -254,11 +254,16 @@
       <g class="loader-tile ring-2" style="--i: 11"><polygon class="loader-side" points="-0.93,-2.38 -1.73,-1.91 -2.54,-2.38 -2.54,-3.31 -1.73,-3.77 -0.93,-3.31"/><polygon class="loader-face t-ore" points="-0.93,-2.54 -1.73,-2.07 -2.54,-2.54 -2.54,-3.47 -1.73,-3.93 -0.93,-3.47"/></g>
     </svg>
     <p id="loader-title" class="loader-title"></p>
-    <button id="loader-skip" class="loader-skip" type="button"></button>
+    <button id="loader-skip" class="loader-skip" type="button" hidden></button>
     <p id="loader-status" class="visually-hidden" role="status"></p>
+    <!-- Only if the game cannot load: why, and a way to try again. -->
+    <div id="loader-problem" class="loader-problem" hidden>
+      <p id="loader-error" class="message-error" role="alert"></p>
+      <button id="loader-retry" class="btn" type="button"></button>
+    </div>
   </div>
   <!-- Runs right away, so the screen is up before the rest of the page is read. -->
-  <script src="js/loader.js?v=7"></script>
+  <script src="js/loader.js?v=10"></script>
 
   <div class="app">
     <!--
@@ -304,6 +309,21 @@
           <button type="button" class="btn action action-build" data-action="road" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-build" data-action="city" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-trade" data-action="trade" disabled></button>
+        </div>
+        <!-- The analysis tools (B11, analysis.js): questions about the board, not moves. -->
+        <div id="tools" class="tools" role="group">
+          <button type="button" class="btn action" data-tool="path" aria-pressed="false" disabled></button>
+          <button type="button" class="btn action" data-tool="network" aria-pressed="false" disabled></button>
+        </div>
+        <div id="analysis" class="analysis-box" hidden>
+          <p id="analysis-text" class="analysis-text" role="status"></p>
+          <p id="analysis-algorithm" class="analysis-algorithm"></p>
+          <p id="analysis-help" class="analysis-help"></p>
+          <div class="analysis-buttons">
+            <button type="button" id="analysis-mine" class="btn action"></button>
+            <button type="button" id="analysis-compute" class="btn action"></button>
+            <button type="button" id="analysis-clear" class="btn action"></button>
+          </div>
         </div>
         <p id="dice" class="dice" hidden></p>
         <div id="players" class="players"></div>
@@ -364,15 +384,17 @@
     </form>
   </dialog>
 
-  <script src="js/api.js?v=7"></script>
-  <script src="js/sample-game.js?v=7"></script>
-  <script src="js/board.js?v=7"></script>
-  <script src="js/panel.js?v=7"></script>
-  <script src="js/actions.js?v=7"></script>
-  <script src="js/trade.js?v=7"></script>
-  <script src="js/victory.js?v=7"></script>
-  <script src="js/state-diff.js?v=7"></script>
-  <script src="js/motion.js?v=7"></script>
-  <script src="js/main.js?v=7"></script>
+  <script src="js/pyodide.js?v=10"></script>
+  <script src="js/api.js?v=10"></script>
+  <script src="js/sample-game.js?v=10"></script>
+  <script src="js/board.js?v=10"></script>
+  <script src="js/panel.js?v=10"></script>
+  <script src="js/actions.js?v=10"></script>
+  <script src="js/analysis.js?v=10"></script>
+  <script src="js/trade.js?v=10"></script>
+  <script src="js/victory.js?v=10"></script>
+  <script src="js/state-diff.js?v=10"></script>
+  <script src="js/motion.js?v=10"></script>
+  <script src="js/main.js?v=10"></script>
 </body>
 </html>

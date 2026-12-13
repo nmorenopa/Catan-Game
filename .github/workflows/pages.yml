@@ -1,0 +1,46 @@
+# Publishes the game on GitHub Pages: the web plus the Python of game/ and api/service.py,
+# which the browser runs with Pyodide (no server). The tests run first: if they fail,
+# nothing is published. Before the first run: Settings -> Pages -> Source: GitHub Actions.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch: # by hand: Actions -> Pages -> Run workflow
+
+permissions:
+  contents: read
+  pages: write # to publish the site
+  id-token: write # to prove to Pages that this workflow is the one publishing
+
+# One deployment at a time; one that is already running is not cut short.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14" # the Python of Pyodide 314.0.8, which runs the site
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m pytest
+      - run: python scripts/build_pages.py
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

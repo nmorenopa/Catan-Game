@@ -26,6 +26,7 @@
 
 /* ---------- The island: one ring per thing loaded ---------- */
 .loader-island {
+  --tile-pace: 230ms; /* from one tile of the spiral to the next */
   width: min(56vmin, 17rem);
   height: auto;
   overflow: visible; /* the tiles come down from just above their places */
@@ -55,26 +56,18 @@
 }
 
 /*
-  loader.js adds step-1, step-2 and step-3 as styles, fonts and the first board are ready,
-  and each one lays the next ring: the island is the progress. Within a ring the tiles go
-  round like a spiral (--i).
+  loader.js adds step-1, step-2 and step-3 as the things it waits for get ready (styles,
+  fonts and the first board; without a server, the game in Python as well), and each one
+  lays the next ring: the island is the progress. The tiles go round like a spiral, one every
+  --tile-pace, slow enough to watch: --ring-wait (set by loader.js) waits for the last tile
+  of the ring inside, --i is the place in the ring. When everything is ready at once, the
+  last tile, the 19th, lands at 18 x 230 + 360 = 4500 ms.
 */
 .step-1 .ring-0,
 .step-2 .ring-1,
 .step-3 .ring-2 {
   animation: loader-lay var(--dur-mid) var(--ease-out) forwards;
-  animation-delay: calc(var(--ring-delay, 0ms) + var(--i, 0) * var(--ring-stagger, 0ms));
-}
-
-.ring-1 {
-  --ring-delay: 250ms;
-  --ring-stagger: 60ms;
-}
-
-/* The last tile lands at 600 + 11 x 55 + 360 = 1565 ms. */
-.ring-2 {
-  --ring-delay: 600ms;
-  --ring-stagger: 55ms;
+  animation-delay: calc(var(--ring-wait, 0ms) + var(--i, 0) * var(--tile-pace));
 }
 
 /* ---------- Title and skip ---------- */
@@ -108,6 +101,56 @@
 .loader-skip:focus-visible {
   outline: 3px solid var(--color-amber);
   outline-offset: 2px;
+}
+
+/*
+  ---------- Without a server: the game in Python loads (pyodide.js) ----------
+  The status line says the step that runs, and breathes so that a long download does not
+  look frozen; the hint to click waits for the end. If it fails, the error of the game (the
+  same red note as in the panel) and a key to try again take the place of both.
+*/
+.loader.is-working {
+  cursor: progress;
+}
+
+.loader.has-failed {
+  cursor: default;
+}
+
+/* The island stops where it was, dimmed: it will not grow any more. */
+.loader.has-failed .loader-island {
+  opacity: 0.4;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.loader-status {
+  margin: 0;
+  color: var(--on-charcoal-muted);
+  font: 500 var(--text-sm)/1.2 var(--font-ui);
+  text-align: center;
+  animation: loader-breathe 1.6s var(--ease-in-out) infinite alternate;
+}
+
+.loader-status:empty {
+  display: none;
+}
+
+.loader-problem {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  max-width: 26rem;
+  cursor: default;
+}
+
+.loader-problem[hidden] {
+  display: none;
+}
+
+/* At its faintest the line is still 5:1 on the lightest charcoal. */
+@keyframes loader-breathe {
+  from { opacity: 1; }
+  to { opacity: 0.75; }
 }
 
 /* ---------- Leaving: the island grows into the board that makes its entrance ---------- */
@@ -161,6 +204,10 @@
 
   .loader-title {
     animation-name: loader-fade;
+  }
+
+  .loader-status {
+    animation: none;
   }
 
   .loader.is-leaving .loader-island {
