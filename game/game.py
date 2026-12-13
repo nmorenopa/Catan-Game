@@ -99,6 +99,11 @@ class Game:
             return self.turn_order[self.turn_index]
         return self._turn_player
 
+    @property
+    def pending_settlement(self) -> Cube | None:
+        """In setup, the settlement just placed that still waits for its road; else None."""
+        return self._pending_settlement
+
     def _require(self, player: int, *phases: str) -> None:
         """Raise IllegalMove unless `player` may act right now in one of `phases`."""
         if self.phase == FINISHED:
