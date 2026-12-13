@@ -3,7 +3,8 @@
   the API (B2, B4, B8). Every move takes the same path: ask api.js, replace the state with the
   answer and render() it; if the server says no, show why and leave the state as it was.
   After each new state it asks what the player with the turn can build (B9).
-  It also opens the trade with the bank and starts new games (B12).
+  It also opens the trade with the bank and starts new games (B12), and keeps the analysis
+  tools (B11, analysis.js) apart from the build modes.
   Then it tells the loading screen (loader.js) that the first board is there.
 */
 
@@ -74,6 +75,7 @@ function render(game, previous = null) {
 
 /** Replaces the state with `next`, the answer of the API, and draws it. */
 function setState(next) {
+  closeAnalysis(); // its answer was about the board before
   const previous = state;
   state = next;
   legalMoves = null; // the lists of the state before say nothing about this one
@@ -111,7 +113,9 @@ function useLegalMoves(moves) {
   legalPending = false;
   const step = setupStep();
   if (step !== null) {
-    buildMode = step;
+    if (!isAnalyzing()) {
+      buildMode = step;
+    }
     renderSetupGuide(setupGuide(step));
   }
   refreshActions();
@@ -171,12 +175,16 @@ function refreshActions() {
     buildMode = null;
   }
   renderActions({ available, mode: buildMode, pending: pendingAction, phase: state.phase, blocked });
+  renderToolButtons();
   const isMarking = buildMode !== null && legalMoves !== null;
   markLegalMoves(buildMode, isMarking ? legalMoves[LEGAL_LIST[buildMode]] : null);
 }
 
 /** Selects a build mode, or none with null. A notice about picking one is now old. */
 function setBuildMode(mode) {
+  if (mode !== null) {
+    closeAnalysis();
+  }
   buildMode = mode;
   document.querySelectorAll("#messages .message").forEach((notice) => notice.remove());
   refreshActions();
@@ -249,6 +257,10 @@ function sendTrade(give, get) {
  * on a legal vertex or edge builds there; a click anywhere else only shows a short notice.
  */
 function handleBoardClick(event) {
+  if (isAnalyzing()) {
+    pickVertex(event.target.closest("[data-vertex-id]")?.dataset.vertexId);
+    return;
+  }
   if (state === SAMPLE_GAME) {
     showMessages([TEXTS.createGameFirst]);
     return;
@@ -313,6 +325,7 @@ async function startNewGame(event) {
 document.addEventListener("DOMContentLoaded", () => {
   applyTexts();
   initTrade();
+  initAnalysis();
   document.getElementById("new-game-btn").addEventListener("click", startNewGame);
   document.getElementById("victory-new").addEventListener("click", startNewGame);
   document.getElementById("victory-close").addEventListener("click", closeVictory);
@@ -325,6 +338,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
     if (isVictoryOpen()) {
       closeVictory();
+    } else if (isAnalyzing()) {
+      leaveAnalysis();
     } else if (buildMode !== null) {
       setBuildMode(null);
     }

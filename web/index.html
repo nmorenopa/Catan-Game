@@ -11,10 +11,10 @@
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <!-- The ?v= number keeps a browser from mixing old and new files from its cache: raise it
        in every link and script here whenever a file of css/ or js/ changes. -->
-  <link rel="stylesheet" href="css/styles.css?v=7">
-  <link rel="stylesheet" href="css/loader.css?v=7">
+  <link rel="stylesheet" href="css/styles.css?v=9">
+  <link rel="stylesheet" href="css/loader.css?v=9">
   <!-- The texts load first: the loading screen already needs them. -->
-  <script src="js/texts.js?v=7"></script>
+  <script src="js/texts.js?v=9"></script>
 </head>
 <body>
   <!--
@@ -258,7 +258,7 @@
     <p id="loader-status" class="visually-hidden" role="status"></p>
   </div>
   <!-- Runs right away, so the screen is up before the rest of the page is read. -->
-  <script src="js/loader.js?v=7"></script>
+  <script src="js/loader.js?v=9"></script>
 
   <div class="app">
     <!--
@@ -304,6 +304,21 @@
           <button type="button" class="btn action action-build" data-action="road" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-build" data-action="city" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-trade" data-action="trade" disabled></button>
+        </div>
+        <!-- The analysis tools (B11, analysis.js): questions about the board, not moves. -->
+        <div id="tools" class="tools" role="group">
+          <button type="button" class="btn action" data-tool="path" aria-pressed="false" disabled></button>
+          <button type="button" class="btn action" data-tool="network" aria-pressed="false" disabled></button>
+        </div>
+        <div id="analysis" class="analysis-box" hidden>
+          <p id="analysis-text" class="analysis-text" role="status"></p>
+          <p id="analysis-algorithm" class="analysis-algorithm"></p>
+          <p id="analysis-help" class="analysis-help"></p>
+          <div class="analysis-buttons">
+            <button type="button" id="analysis-mine" class="btn action"></button>
+            <button type="button" id="analysis-compute" class="btn action"></button>
+            <button type="button" id="analysis-clear" class="btn action"></button>
+          </div>
         </div>
         <p id="dice" class="dice" hidden></p>
         <div id="players" class="players"></div>
@@ -364,15 +379,16 @@
     </form>
   </dialog>
 
-  <script src="js/api.js?v=7"></script>
-  <script src="js/sample-game.js?v=7"></script>
-  <script src="js/board.js?v=7"></script>
-  <script src="js/panel.js?v=7"></script>
-  <script src="js/actions.js?v=7"></script>
-  <script src="js/trade.js?v=7"></script>
-  <script src="js/victory.js?v=7"></script>
-  <script src="js/state-diff.js?v=7"></script>
-  <script src="js/motion.js?v=7"></script>
-  <script src="js/main.js?v=7"></script>
+  <script src="js/api.js?v=9"></script>
+  <script src="js/sample-game.js?v=9"></script>
+  <script src="js/board.js?v=9"></script>
+  <script src="js/panel.js?v=9"></script>
+  <script src="js/actions.js?v=9"></script>
+  <script src="js/analysis.js?v=9"></script>
+  <script src="js/trade.js?v=9"></script>
+  <script src="js/victory.js?v=9"></script>
+  <script src="js/state-diff.js?v=9"></script>
+  <script src="js/motion.js?v=9"></script>
+  <script src="js/main.js?v=9"></script>
 </body>
 </html>

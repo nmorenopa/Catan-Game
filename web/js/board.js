@@ -41,6 +41,9 @@ const TILE_ART = new Set(["brick", "lumber", "wool", "grain", "ore", "desert"]);
 // The piece of the sprite for each `building` of a vertex. The city is bigger and has a tower.
 const BUILDING_PIECES = { settlement: "piece-settlement", city: "piece-city" };
 
+// Where the vertices of the board on screen are, in view units: id -> {x, y}.
+let boardPoints = new Map();
+
 // Highlighted like in the real game: after 7, the most likely rolls.
 const FREQUENT_NUMBERS = [6, 8];
 
@@ -79,6 +82,9 @@ function renderBoard(game) {
   const hexGroup = svgElement("g", { class: "hexes" });
   const tokenGroup = svgElement("g", { class: "tokens" });
   const edgeGroup = svgElement("g", { class: "edges" });
+  // The analysis layer (B11), over the edges and under the pieces; drawAnalysis fills it.
+  const analysisGroup = svgElement("g", { class: "analysis-layer" });
+  const pickerGroup = svgElement("g", { class: "analysis-pickers" });
   const vertexGroup = svgElement("g", { class: "vertices" });
 
   const orders = tileOrders(game.hexes);
@@ -108,19 +114,21 @@ function renderBoard(game) {
     hexGroup.append(tile.face);
   }
   // An edge has no coordinates of its own: it joins the two vertices it names.
-  const vertexPoints = new Map(game.vertices.map((vertex) => [vertex.id, toView(vertex)]));
+  boardPoints = new Map(game.vertices.map((vertex) => [vertex.id, toView(vertex)]));
   for (const edge of game.edges) {
-    const from = vertexPoints.get(edge.a);
-    const to = vertexPoints.get(edge.b);
+    const from = boardPoints.get(edge.a);
+    const to = boardPoints.get(edge.b);
     if (from !== undefined && to !== undefined) {
       edgeGroup.append(drawEdge(edge, from, to));
     }
   }
   for (const vertex of game.vertices) {
-    vertexGroup.append(drawVertex(vertex, vertexPoints.get(vertex.id)));
+    vertexGroup.append(drawVertex(vertex, boardPoints.get(vertex.id)));
   }
 
-  layer.append(...shores, shadowGroup, sideGroup, hexGroup, tokenGroup, edgeGroup, vertexGroup);
+  layer.append(
+    ...shores, shadowGroup, sideGroup, hexGroup, tokenGroup, edgeGroup, analysisGroup, vertexGroup, pickerGroup,
+  );
 }
 
 /**
@@ -428,6 +436,89 @@ function drawRoadMark(edge) {
   );
   mark.append(pulse);
   return mark;
+}
+
+/**
+ * The analysis layer (B11). With null it is emptied. Otherwise it draws the edges of an answer
+ * and a ring on each chosen vertex, and lays a click area wider than the dot on every free
+ * vertex. The drawing itself takes no clicks.
+ *
+ * @param {object|null} drawing
+ * @param {string[]} drawing.picked ids of the chosen vertices
+ * @param {{from: string, to: string, kind: "own"|"missing"|"tree"}[]} drawing.segments edges
+ *   by their two vertex ids, in the order they are drawn
+ * @param {string} [drawing.growFrom] a vertex id: the edges are drawn outward from it instead
+ */
+function drawAnalysis(drawing) {
+  const svg = document.getElementById("board");
+  svg.toggleAttribute("data-tool", drawing !== null);
+  const layer = svg.querySelector(".analysis-layer");
+  const pickers = svg.querySelector(".analysis-pickers");
+  layer.replaceChildren();
+  pickers.replaceChildren();
+  if (drawing === null) {
+    return;
+  }
+
+  const segments =
+    drawing.growFrom === undefined ? drawing.segments : outward(drawing.segments, drawing.growFrom);
+  // However long the answer, it takes under a second to draw.
+  layer.style.setProperty("--draw-step", `${Math.round(Math.min(110, 750 / Math.max(segments.length, 1)))}ms`);
+  layer.append(...segments.map(drawSegment), ...drawing.picked.map(drawPickedRing));
+  for (const vertex of svg.querySelectorAll("circle.vertex")) {
+    pickers.append(
+      svgElement("circle", {
+        cx: vertex.getAttribute("cx"),
+        cy: vertex.getAttribute("cy"),
+        r: PIECE_HIT_RADIUS,
+        "data-vertex-id": vertex.dataset.vertexId,
+      }),
+    );
+  }
+}
+
+/**
+ * The edges of a tree ordered to be drawn growing outward from the vertex `originId`, each one
+ * from its nearer end. It only decides what appears first, by distance on screen.
+ */
+function outward(segments, originId) {
+  const origin = boardPoints.get(originId);
+  const distance = (id) => Math.hypot(boardPoints.get(id).x - origin.x, boardPoints.get(id).y - origin.y);
+  return segments
+    .map((segment) =>
+      distance(segment.from) <= distance(segment.to) ? segment : { ...segment, from: segment.to, to: segment.from },
+    )
+    .sort((a, b) => distance(a.from) - distance(b.from));
+}
+
+/** One edge of an answer: a dark line and an amber one over it, from `from` to `to`. */
+function drawSegment({ from, to, kind }) {
+  const start = boardPoints.get(from);
+  const end = boardPoints.get(to);
+  const angle = round((Math.atan2(end.y - start.y, end.x - start.x) * 180) / Math.PI);
+  const length = round(Math.hypot(end.x - start.x, end.y - start.y));
+  const segment = svgElement("g", {
+    class: `analysis-segment segment-${kind}`,
+    transform: `translate(${round(start.x)} ${round(start.y)}) rotate(${angle})`,
+  });
+  const stroke = svgElement("g", { class: "analysis-stroke" }); // what grows when it is drawn
+  stroke.append(
+    svgElement("line", { class: "analysis-casing", x1: 0, y1: 0, x2: length, y2: 0 }),
+    svgElement("line", { class: "analysis-core", x1: 0, y1: 0, x2: length, y2: 0 }),
+  );
+  segment.append(stroke);
+  return segment;
+}
+
+/** The mark of a chosen vertex: a ring, wide enough to show around a piece. */
+function drawPickedRing(id) {
+  const { x, y } = boardPoints.get(id);
+  const ring = svgElement("g", { class: "analysis-picked", transform: `translate(${round(x)} ${round(y)})` });
+  ring.append(
+    svgElement("circle", { class: "mark-rim", r: CITY_MARK_RADIUS }),
+    svgElement("circle", { class: "mark-core", r: CITY_MARK_RADIUS }),
+  );
+  return ring;
 }
 
 /** "x,y x,y ..." for the points attribute of a polygon or polyline. */

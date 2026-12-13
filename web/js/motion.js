@@ -22,7 +22,7 @@ const ROLL_WINDOW_MS = 1250;
 // The classes styles.css animates. Each one lasts exactly as long as its animation.
 const MOTION_CLASSES = [
   "is-new", "is-changed", "is-rising", "is-settling", "is-placed", "is-up", "is-down",
-  "is-rolling", "is-lit",
+  "is-rolling", "is-lit", "is-drawing",
 ];
 
 // The motions still playing, so a redraw in their middle can continue them: { run, startedAt }.

@@ -26,6 +26,7 @@
 
 /* ---------- The island: one ring per thing loaded ---------- */
 .loader-island {
+  --tile-pace: 230ms; /* from one tile of the spiral to the next */
   width: min(56vmin, 17rem);
   height: auto;
   overflow: visible; /* the tiles come down from just above their places */
@@ -56,25 +57,24 @@
 
 /*
   loader.js adds step-1, step-2 and step-3 as styles, fonts and the first board are ready,
-  and each one lays the next ring: the island is the progress. Within a ring the tiles go
-  round like a spiral (--i).
+  and each one lays the next ring: the island is the progress. The tiles go round like a
+  spiral, one every --tile-pace, slow enough to watch: --ring-delay counts the tiles of the
+  rings inside, --i the place in the ring.
 */
 .step-1 .ring-0,
 .step-2 .ring-1,
 .step-3 .ring-2 {
   animation: loader-lay var(--dur-mid) var(--ease-out) forwards;
-  animation-delay: calc(var(--ring-delay, 0ms) + var(--i, 0) * var(--ring-stagger, 0ms));
+  animation-delay: calc(var(--ring-delay, 0ms) + var(--i, 0) * var(--tile-pace));
 }
 
 .ring-1 {
-  --ring-delay: 250ms;
-  --ring-stagger: 60ms;
+  --ring-delay: var(--tile-pace);
 }
 
-/* The last tile lands at 600 + 11 x 55 + 360 = 1565 ms. */
+/* The last tile, the 19th, lands at 18 x 230 + 360 = 4500 ms. */
 .ring-2 {
-  --ring-delay: 600ms;
-  --ring-stagger: 55ms;
+  --ring-delay: calc(7 * var(--tile-pace));
 }
 
 /* ---------- Title and skip ---------- */

@@ -69,7 +69,25 @@ async function endTurn(gameId, player) {
   return postMove(gameId, "end-turn", { player });
 }
 
-/** POSTs one move as JSON to /api/games/{id}/{route}. */
+/*
+  The questions about the board (B11). They change nothing, and what they resolve with is not
+  a game state.
+*/
+
+/**
+ * Asks for a cheapest way for `player` to join the vertices `fromId` and `toId` with roads:
+ * {vertices, cost}, the ids in order and the roads still to build.
+ */
+async function findPath(gameId, player, fromId, toId) {
+  return postMove(gameId, "path", { player, from: fromId, to: toId });
+}
+
+/** Asks for a light tree that joins the vertices `vertexIds`: {edges, cost}. */
+async function minimumNetwork(gameId, vertexIds) {
+  return postMove(gameId, "network", { vertices: vertexIds });
+}
+
+/** POSTs a move or a question as JSON to /api/games/{id}/{route}. */
 async function postMove(gameId, route, move) {
   return request(`/api/games/${encodeURIComponent(gameId)}/${route}`, {
     method: "POST",

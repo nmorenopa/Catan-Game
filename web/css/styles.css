@@ -788,6 +788,70 @@ circle.mark-core { stroke-width: 0.06; }
 }
 
 /*
+  The analysis layer (B11): the edges of an answer, in amber with a dark rim so they read on
+  every tile, and a ring on each chosen vertex. Dashes are roads still to build; a thin line
+  runs along a road that is already the player's. Nothing in the drawing takes clicks; while a
+  tool is open the vertices are the targets, so they show more and the edges stay quiet.
+*/
+.analysis-layer {
+  pointer-events: none;
+}
+
+.analysis-casing {
+  stroke: var(--color-shadow);
+  stroke-width: 0.2;
+  stroke-linecap: round;
+}
+
+.analysis-core {
+  stroke: var(--color-amber);
+  stroke-width: 0.11;
+  stroke-linecap: round;
+}
+
+/* The same period, and the amber a little shorter, so each dash keeps its rim at both ends. */
+.segment-missing .analysis-casing {
+  stroke-linecap: butt;
+  stroke-dasharray: 0.17 0.1;
+}
+
+.segment-missing .analysis-core {
+  stroke-linecap: butt;
+  stroke-dasharray: 0.13 0.14;
+  stroke-dashoffset: -0.02;
+}
+
+.segment-own .analysis-casing {
+  stroke-width: 0.11;
+}
+
+.segment-own .analysis-core {
+  stroke-width: 0.055;
+}
+
+.analysis-pickers circle {
+  fill: transparent;
+  cursor: pointer;
+}
+
+.analysis-pickers circle:hover {
+  stroke: var(--color-paper);
+  stroke-width: 0.05;
+}
+
+#board[data-tool] circle.vertex {
+  opacity: 0.6;
+}
+
+#board[data-tool] .edge {
+  cursor: default;
+}
+
+#board[data-tool] .edge:hover .edge-line {
+  opacity: 0;
+}
+
+/*
   The faces of the pieces (the art is in the sprite of index.html). Every face has a thin rim
   that reads on any tile: dark for ivory, light for onyx.
 */
@@ -874,6 +938,8 @@ circle.mark-core { stroke-width: 0.06; }
 .winner,
 .turn,
 .actions,
+.tools,
+.analysis-box,
 .dice,
 #messages {
   flex: none;
@@ -1083,6 +1149,69 @@ circle.mark-core { stroke-width: 0.06; }
 
 .btn.action[aria-disabled="true"]::before {
   opacity: 0;
+}
+
+/*
+  The analysis tools (B11), a row of their own under the actions: they ask about the board and
+  move nothing. The one in use is pressed in like a selected piece. Its box says what to choose
+  and then the answer.
+*/
+.tools {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--s-2);
+}
+
+.tools .btn.action {
+  padding-block: var(--s-1);
+  line-height: 1.15;
+  white-space: normal; /* the name of the network wraps on a narrow panel */
+}
+
+.analysis-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-2);
+  border-radius: var(--radius-inner);
+  background: var(--color-bone-raised);
+  box-shadow: var(--shadow-card);
+}
+
+.analysis-box p {
+  margin: 0;
+  line-height: 1.25;
+}
+
+.analysis-text {
+  font-weight: 600;
+}
+
+.analysis-algorithm {
+  color: var(--color-sea);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.analysis-algorithm:empty {
+  display: none;
+}
+
+.analysis-help {
+  color: var(--color-ink-muted);
+  font-size: var(--text-xs);
+}
+
+.analysis-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.analysis-buttons .btn.action {
+  flex: 1 0 auto;
+  min-height: 2rem;
+  padding-inline: var(--s-2);
 }
 
 /* The dice: two faces and the total. They roll when a new roll arrives (Motion). */
@@ -1407,6 +1536,8 @@ circle.mark-core { stroke-width: 0.06; }
 .winner,
 .turn,
 .actions,
+.tools,
+.analysis-box,
 .dice {
   order: -2;
 }
@@ -1567,6 +1698,17 @@ circle.mark-core { stroke-width: 0.06; }
     background: none;
     box-shadow: none;
   }
+
+  /*
+    With an analysis tool open, its box needs the room: of the cards only the one of the player
+    who moves stays, with what pays for the roads, and the dice step aside.
+  */
+  #analysis:not([hidden]) ~ #dice,
+  #analysis:not([hidden]) ~ #players .player-card:not(.current),
+  #analysis:not([hidden]) ~ #players .victory-track,
+  #analysis:not([hidden]) ~ #players .badge {
+    display: none;
+  }
 }
 
 /*
@@ -1713,6 +1855,10 @@ circle.mark-core { stroke-width: 0.06; }
   #messages,
   #messages:empty {
     min-height: 3rem;
+  }
+
+  .analysis-help {
+    display: none; /* still the tooltip of its button */
   }
 }
 
@@ -2122,6 +2268,16 @@ circle.mark-core { stroke-width: 0.06; }
   animation-delay: calc(0ms - var(--elapsed, 0ms));
 }
 
+/* An answer of the analysis tools: each edge grows from its start, one after another. */
+.analysis-stroke.is-drawing {
+  animation: edge-grow var(--dur-fast) linear backwards;
+  animation-delay: calc(var(--i, 0) * var(--draw-step, 110ms) - var(--elapsed, 0ms));
+}
+
+@keyframes edge-grow {
+  from { transform: scaleX(0); }
+}
+
 @keyframes fade-in {
   from { opacity: 0; }
 }
@@ -2325,6 +2481,12 @@ circle.mark-core { stroke-width: 0.06; }
   .die.is-rolling,
   .dice-total.is-rolling,
   .winner.is-new {
+    animation: fade-in var(--dur-base) var(--ease-out) backwards;
+    animation-delay: calc(0ms - var(--elapsed, 0ms));
+  }
+
+  /* The whole answer fades in at once. */
+  .analysis-stroke.is-drawing {
     animation: fade-in var(--dur-base) var(--ease-out) backwards;
     animation-delay: calc(0ms - var(--elapsed, 0ms));
   }

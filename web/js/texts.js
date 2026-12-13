@@ -60,6 +60,35 @@ const TEXTS = {
     close: "Ver el tablero",
   },
 
+  // The analysis tools (B11): questions about the board, which change nothing.
+  analysis: {
+    toolsLabel: "Herramientas de análisis",
+    path: "Camino más corto",
+    network: "Red mínima aproximada (Kruskal y Prim)",
+    networkHelp:
+      "Árbol recubridor mínimo de la clausura métrica: a lo sumo el doble de la red más corta. No tiene en cuenta las carreteras de los rivales.",
+    byDijkstra: "Calculado con Dijkstra",
+    pickStart: "Elige la intersección de origen.",
+    pickEnd: "Elige la intersección de destino.",
+    roadsMissing: (cost) => {
+      if (cost === 0) {
+        return "Ya están conectados con tus carreteras.";
+      }
+      return cost === 1 ? "Te falta 1 carretera (línea discontinua)." : `Te faltan ${cost} carreteras (líneas discontinuas).`;
+    },
+    picked: (count) => {
+      if (count < 2) {
+        return count === 0 ? "Elige dos o más intersecciones." : "1 intersección elegida. Elige al menos otra.";
+      }
+      return `${count} intersecciones elegidas. Pulsa «Calcular».`;
+    },
+    edges: (count) => (count === 1 ? "Red de 1 arista." : `Red de ${count} aristas.`),
+    mine: "Mis construcciones",
+    compute: "Calcular",
+    clear: "Limpiar",
+    noBuildings: "Todavía no tienes construcciones.",
+  },
+
   // Help of the build buttons: what each piece costs (game/costs.py charges it).
   costs: {
     settlement: "Cuesta 1 ladrillo + 1 madera + 1 lana + 1 trigo.",
