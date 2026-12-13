@@ -4,10 +4,10 @@ A player's road network is the subgraph G_j = (V_j, E_j) of the board graph:
 E_j is the set of the player's roads and V_j is the set of their endpoints.
 """
 
-from collections.abc import Collection, Hashable, Iterable
+from collections.abc import Callable, Collection, Hashable, Iterable, Mapping
 from typing import Generic, TypeVar
 
-from game.board import Edge
+from game.board import Board, Edge
 from game.coordinates import Cube
 from game.equivalence import quotient
 
@@ -114,3 +114,82 @@ def longest_trail(
 def longest_road(roads: Iterable[Edge], blocked: Collection[Cube] = frozenset()) -> int:
     """The number of roads in a longest trail (see longest_trail), 0 with no roads."""
     return max(len(longest_trail(roads, blocked)) - 1, 0)
+
+
+FREE_EDGE_COST = 1  # an edge without a road: one road still to build
+OWN_ROAD_COST = 0  # a road the player already has
+
+
+def dijkstra(
+    board: Board,
+    weight: Callable[[Cube, Cube], int | None],
+    source: Cube,
+    blocked: Collection[Cube] = frozenset(),
+) -> tuple[dict[Cube, int], dict[Cube, Cube]]:
+    """Dijkstra's algorithm on the board graph with weights w(u, v) >= 0.
+
+    weight(u, v) is the weight of the edge {u, v}, or None if the edge cannot be
+    used. A vertex of `blocked` can be reached but not crossed: no edge leaves
+    it, unless it is the source.
+
+    Every step picks the unvisited vertex u with the smallest label L(u), fixes
+    it, and tries the shortcut L(u) + w(u, v) < L(v) for each neighbor v. A
+    vertex without a label has L = infinity. Returns (L, previous): L(v) is the
+    weight of a cheapest path from source to v, only for the vertices it can
+    reach, and previous[v] is the vertex before v on that path (the
+    shortest-path tree).
+
+    Raises ValueError if source is not a vertex of the board."""
+    board.neighbors(source)  # only to raise ValueError on a vertex off the board
+    label: dict[Cube, int] = {source: 0}
+    previous: dict[Cube, Cube] = {}
+    visited: set[Cube] = set()
+    while unvisited := [v for v in label if v not in visited]:
+        u = min(unvisited, key=lambda v: (label[v], v))  # ties: the smallest vertex
+        visited.add(u)
+        if u in blocked and u != source:
+            continue  # the path may end at u but not go on from it
+        for v in board.neighbors(u):
+            w = weight(u, v)
+            if w is None or v in visited:
+                continue
+            if v not in label or label[u] + w < label[v]:
+                label[v] = label[u] + w
+                previous[v] = u
+    return label, previous
+
+
+def cheapest_path(
+    board: Board,
+    roads: Mapping[Edge, int],
+    owners: Mapping[Cube, int],
+    player: int,
+    start: Cube,
+    end: Cube,
+) -> tuple[tuple[Cube, ...], int] | None:
+    """A cheapest way for `player` to join start and end with roads (Dijkstra).
+
+    Weighted graph: an edge without a road weighs 1, a road of the player
+    weighs 0, and a rival's road cannot be used. A vertex with a rival's
+    building may be an end of the path but not a middle vertex, because it cuts
+    the network (the rule of validate_road). So the weight of the path is the
+    number of roads the player still has to build.
+
+    Returns (the vertices of the path in order, its weight), or None if there is
+    no path. Raises ValueError if start or end is not a vertex of the board."""
+    board.neighbors(end)  # only to raise ValueError on a vertex off the board
+
+    def weight(u: Cube, v: Cube) -> int | None:
+        owner = roads.get(frozenset({u, v}))
+        if owner is None:
+            return FREE_EDGE_COST
+        return OWN_ROAD_COST if owner == player else None
+
+    rivals = {v for v, owner in owners.items() if owner != player}
+    label, previous = dijkstra(board, weight, start, blocked=rivals)
+    if end not in label:
+        return None
+    path = [end]
+    while path[-1] != start:
+        path.append(previous[path[-1]])  # walk back up the shortest-path tree
+    return tuple(reversed(path)), label[end]
