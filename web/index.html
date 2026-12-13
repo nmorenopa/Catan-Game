@@ -11,10 +11,10 @@
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <!-- The ?v= number keeps a browser from mixing old and new files from its cache: raise it
        in every link and script here whenever a file of css/ or js/ changes. -->
-  <link rel="stylesheet" href="css/styles.css?v=4">
-  <link rel="stylesheet" href="css/loader.css?v=4">
+  <link rel="stylesheet" href="css/styles.css?v=7">
+  <link rel="stylesheet" href="css/loader.css?v=7">
   <!-- The texts load first: the loading screen already needs them. -->
-  <script src="js/texts.js?v=4"></script>
+  <script src="js/texts.js?v=7"></script>
 </head>
 <body>
   <!--
@@ -258,7 +258,7 @@
     <p id="loader-status" class="visually-hidden" role="status"></p>
   </div>
   <!-- Runs right away, so the screen is up before the rest of the page is read. -->
-  <script src="js/loader.js?v=4"></script>
+  <script src="js/loader.js?v=7"></script>
 
   <div class="app">
     <!--
@@ -287,7 +287,7 @@
           <span id="winner-text"></span>
         </p>
         <!-- Whose turn it is and what happens now: the amber strip. -->
-        <div id="turn" class="turn" hidden>
+        <div id="turn" class="turn" aria-live="polite" hidden>
           <span id="turn-mark" class="plate-mark" hidden>
             <svg class="plate-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-settlement"/></svg>
           </span>
@@ -303,6 +303,7 @@
           <button type="button" class="btn action action-build" data-action="settlement" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-build" data-action="road" aria-pressed="false" disabled></button>
           <button type="button" class="btn action action-build" data-action="city" aria-pressed="false" disabled></button>
+          <button type="button" class="btn action action-trade" data-action="trade" disabled></button>
         </div>
         <p id="dice" class="dice" hidden></p>
         <div id="players" class="players"></div>
@@ -321,16 +322,57 @@
       <svg id="board" viewBox="-6 -6 12 12" role="group">
         <g id="board-layer"></g>
       </svg>
+
+      <!-- The winner screen (B12, victory.js): over the board when the game is finished. -->
+      <div id="victory" class="victory" role="dialog" aria-labelledby="victory-title" hidden>
+        <canvas id="confetti" class="confetti" aria-hidden="true"></canvas>
+        <div class="victory-card">
+          <div id="victory-head" class="victory-head">
+            <span id="victory-mark" class="plate-mark">
+              <svg class="plate-glyph" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><use href="#icon-settlement"/></svg>
+            </span>
+            <h2 id="victory-title" class="victory-title"></h2>
+          </div>
+          <ul id="victory-scores" class="victory-scores"></ul>
+          <div class="victory-buttons">
+            <button id="victory-close" class="btn btn-quiet" type="button"></button>
+            <button id="victory-new" class="btn" type="button"></button>
+          </div>
+        </div>
+      </div>
     </main>
   </div>
 
-  <script src="js/api.js?v=4"></script>
-  <script src="js/sample-game.js?v=4"></script>
-  <script src="js/board.js?v=4"></script>
-  <script src="js/panel.js?v=4"></script>
-  <script src="js/actions.js?v=4"></script>
-  <script src="js/state-diff.js?v=4"></script>
-  <script src="js/motion.js?v=4"></script>
-  <script src="js/main.js?v=4"></script>
+  <!-- Trade with the bank (B12, trade.js). Confirm comes first, so Enter confirms. -->
+  <dialog id="trade" class="trade" aria-labelledby="trade-title">
+    <form class="trade-form" method="dialog">
+      <h2 id="trade-title" class="trade-title"></h2>
+      <p id="trade-rule" class="trade-rule"></p>
+      <fieldset class="trade-group">
+        <legend id="trade-give-label"></legend>
+        <div id="trade-give" class="trade-options"></div>
+      </fieldset>
+      <fieldset class="trade-group">
+        <legend id="trade-get-label"></legend>
+        <div id="trade-get" class="trade-options"></div>
+      </fieldset>
+      <p id="trade-preview" class="trade-preview" role="status"></p>
+      <div class="trade-buttons">
+        <button id="trade-confirm" class="btn" type="submit" value="confirm"></button>
+        <button id="trade-cancel" class="btn btn-quiet" type="button"></button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="js/api.js?v=7"></script>
+  <script src="js/sample-game.js?v=7"></script>
+  <script src="js/board.js?v=7"></script>
+  <script src="js/panel.js?v=7"></script>
+  <script src="js/actions.js?v=7"></script>
+  <script src="js/trade.js?v=7"></script>
+  <script src="js/victory.js?v=7"></script>
+  <script src="js/state-diff.js?v=7"></script>
+  <script src="js/motion.js?v=7"></script>
+  <script src="js/main.js?v=7"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 /*
   Every player-facing text, in Spanish (B2, B10). No other file writes Spanish text.
-  The keys under `resources`, `phases`, `buildings` and `errors` are the codes that
-  game/ and the API send.
+  The keys under `resources`, `phases` and `errors` are the codes that game/ and the API
+  send.
 */
 const TEXTS = {
   title: "Catan Web",
@@ -29,13 +29,6 @@ const TEXTS = {
     finished: "Partida terminada",
   },
 
-  // Values of `building` in a vertex, and the road that lives on an edge.
-  buildings: {
-    settlement: "Poblado",
-    city: "Ciudad",
-  },
-  road: "Carretera",
-
   // The action bar (B8), by the name of each action.
   actionsLabel: "Acciones",
   actions: {
@@ -43,8 +36,30 @@ const TEXTS = {
     settlement: "Poblado",
     road: "Carretera",
     city: "Ciudad",
+    trade: "Comerciar",
     endTurn: "Terminar turno",
   },
+
+  // Trade with the bank (B12).
+  trade: {
+    title: "Comerciar con el banco",
+    rule: "Entregas 4 cartas iguales y recibes 1 de otro recurso.",
+    give: "Entregas",
+    get: "Recibes",
+    choose: "Elige qué entregas y qué recibes.",
+    preview: (giveName, giveFrom, giveTo, getName, getFrom, getTo) =>
+      `${giveName}: de ${giveFrom} a ${giveTo}. ${getName}: de ${getFrom} a ${getTo}.`,
+    confirm: "Confirmar",
+    cancel: "Cancelar",
+    needCards: "Necesitas 4 cartas del mismo recurso.",
+  },
+
+  // The winner screen (B12).
+  victory: {
+    points: (points) => (points === 1 ? "1 punto" : `${points} puntos`),
+    close: "Ver el tablero",
+  },
+
   // Help of the build buttons: what each piece costs (game/costs.py charges it).
   costs: {
     settlement: "Cuesta 1 ladrillo + 1 madera + 1 lana + 1 trigo.",
@@ -52,6 +67,21 @@ const TEXTS = {
     city: "Cuesta 3 mineral + 2 trigo.",
   },
   freeInSetup: "Gratis en la colocación inicial.",
+
+  // The legal moves (B9). The initial phase, step by step: what the player has to place.
+  setupGuide: {
+    settlement: (playerName) => `${playerName}: pon tu poblado`,
+    road: (playerName) => `${playerName}: pon tu carretera`,
+  },
+  // Why a build button has nothing to do.
+  noLegalMove: "Te faltan cartas o no hay un lugar válido.",
+  rollFirst: "Primero tira los dados.",
+  // A click on the board outside the legal moves of the selected piece.
+  notLegal: {
+    settlement: "Ahí no puedes poner un poblado. Elige una intersección resaltada.",
+    road: "Ahí no puedes poner una carretera. Elige un borde resaltado.",
+    city: "Ahí no puedes poner una ciudad. Elige un poblado resaltado.",
+  },
 
   // Labels of the player panel.
   resourcesTitle: "Recursos",

@@ -29,7 +29,9 @@ const ROAD_WIDTH = 0.17;
 const ROAD_DEPTH = 0.05;
 const ROAD_CORNER = 0.04;
 const ROAD_SHADOW = { x: 0.04, y: 0.08 };
-const PIECE_HIT_RADIUS = 0.32; // click area of a building
+const PIECE_HIT_RADIUS = 0.32; // click area of a building, and of a legal free vertex
+const SPOT_RADIUS = 0.15; // the dot on a legal free vertex
+const CITY_MARK_RADIUS = 0.38; // the ring around a settlement that can become a city
 const EDGE_HIT_WIDTH = 0.4; // click area of an edge, twice the width of the line that shows
 const EDGE_HIT_TRIM = 0.15; // left out at each end, so it does not reach into the next edges
 
@@ -52,8 +54,6 @@ const NUMBER_PIPS = { 2: 1, 3: 2, 4: 3, 5: 4, 6: 5, 8: 5, 9: 4, 10: 3, 11: 2, 12
 /**
  * Draws the island of `game` inside #board-layer, and fits the SVG viewBox to the received
  * coordinates. Only #board-layer is emptied; the rest of the SVG is left alone.
- * A game in the old shape (no `building`, no edge owners) is drawn too: a vertex with
- * an owner and no `building` is a settlement.
  */
 function renderBoard(game) {
   const svg = document.getElementById("board");
@@ -109,7 +109,7 @@ function renderBoard(game) {
   }
   // An edge has no coordinates of its own: it joins the two vertices it names.
   const vertexPoints = new Map(game.vertices.map((vertex) => [vertex.id, toView(vertex)]));
-  for (const edge of game.edges ?? []) {
+  for (const edge of game.edges) {
     const from = vertexPoints.get(edge.a);
     const to = vertexPoints.get(edge.b);
     if (from !== undefined && to !== undefined) {
@@ -285,7 +285,7 @@ function drawPips(count, x, y) {
  */
 function drawEdge(edge, from, to) {
   const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
-  const isFree = edge.owner === null || edge.owner === undefined;
+  const isFree = edge.owner === null;
   const group = svgElement("g", {
     class: isFree ? "edge" : `edge owned player-${edge.owner}`,
     transform: `translate(${round(middle.x)} ${round(middle.y)})`,
@@ -338,7 +338,7 @@ function drawEdge(edge, from, to) {
  * Both keep `vertex` and `data-vertex-id`, so clicks on them are handled the same way.
  */
 function drawVertex(vertex, center) {
-  if (vertex.owner === null || vertex.owner === undefined) {
+  if (vertex.owner === null) {
     return svgElement("circle", {
       class: "vertex",
       cx: round(center.x),
@@ -347,18 +347,87 @@ function drawVertex(vertex, center) {
       "data-vertex-id": vertex.id,
     });
   }
-  const kind = Object.hasOwn(BUILDING_PIECES, vertex.building) ? vertex.building : "settlement";
   const building = svgElement("g", {
-    class: `vertex owned ${kind} player-${vertex.owner}`,
+    class: `vertex owned ${vertex.building} player-${vertex.owner}`,
     transform: `translate(${round(center.x)} ${round(center.y)})`,
     "data-vertex-id": vertex.id,
   });
   building.style.setProperty("--player-color", `var(--color-player-${vertex.owner})`);
   building.append(
     svgElement("circle", { class: "vertex-hit", r: PIECE_HIT_RADIUS }),
-    useElement(BUILDING_PIECES[kind], { class: "piece" }),
+    useElement(BUILDING_PIECES[vertex.building], { class: "piece" }),
   );
   return building;
+}
+
+/**
+ * Highlights the vertices or edges with an id in `ids`, where the piece of `mode` can go, and
+ * takes away any highlight drawn before; with ids null it only takes them away. It only marks:
+ * which moves are legal is what GET /legal-moves said. styles.css turns the rest of the spots
+ * off while #board has data-legal.
+ */
+function markLegalMoves(mode, ids) {
+  const svg = document.getElementById("board");
+  svg.querySelectorAll(".legal-mark").forEach((mark) => mark.remove());
+  svg.querySelectorAll(".legal").forEach((element) => element.classList.remove("legal"));
+  svg.toggleAttribute("data-legal", ids !== null);
+  const attribute = mode === "road" ? "data-edge-id" : "data-vertex-id";
+  for (const id of ids ?? []) {
+    const element = svg.querySelector(`[${attribute}="${CSS.escape(id)}"]`);
+    if (element === null) {
+      continue;
+    }
+    element.classList.add("legal");
+    if (mode === "road") {
+      element.append(drawRoadMark(element));
+    } else if (mode === "city") {
+      element.prepend(drawCityMark()); // under the piece of the settlement
+    } else {
+      element.after(drawSpotMark(element));
+    }
+  }
+}
+
+/**
+ * The mark of a free vertex: an amber dot. It keeps the id of the vertex and has a click
+ * area bigger than the dot, so a click anywhere on it builds there.
+ */
+function drawSpotMark(vertex) {
+  const mark = svgElement("g", {
+    class: "legal-mark spot",
+    transform: `translate(${vertex.getAttribute("cx")} ${vertex.getAttribute("cy")})`,
+    "data-vertex-id": vertex.dataset.vertexId,
+  });
+  const pulse = svgElement("g", { class: "mark-pulse" });
+  pulse.append(svgElement("circle", { class: "spot-dot", r: SPOT_RADIUS }));
+  mark.append(svgElement("circle", { class: "vertex-hit", r: PIECE_HIT_RADIUS }), pulse);
+  return mark;
+}
+
+/** The mark of a settlement that can become a city: a ring around it. */
+function drawCityMark() {
+  const mark = svgElement("g", { class: "legal-mark" });
+  const pulse = svgElement("g", { class: "mark-pulse" });
+  pulse.append(
+    svgElement("circle", { class: "mark-rim", r: CITY_MARK_RADIUS }),
+    svgElement("circle", { class: "mark-core", r: CITY_MARK_RADIUS }),
+  );
+  mark.append(pulse);
+  return mark;
+}
+
+/** The mark of a free edge: an amber stretch with an ink rim, along its click line. */
+function drawRoadMark(edge) {
+  const hit = edge.querySelector(".edge-hit");
+  const ends = Object.fromEntries(["x1", "y1", "x2", "y2"].map((name) => [name, hit.getAttribute(name)]));
+  const mark = svgElement("g", { class: "legal-mark" });
+  const pulse = svgElement("g", { class: "mark-glow" });
+  pulse.append(
+    svgElement("line", { class: "mark-rim", ...ends }),
+    svgElement("line", { class: "mark-core", ...ends }),
+  );
+  mark.append(pulse);
+  return mark;
 }
 
 /** "x,y x,y ..." for the points attribute of a polygon or polyline. */

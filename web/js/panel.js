@@ -1,11 +1,9 @@
 /*
   Side panel (B7): the winner, the turn and phase, the dice and one card per player.
 
-  renderPanel(game) writes them from a game state (the JSON contract). A field that the
-  state does not have, like the ones of the old API shape (no phase, dice or resources),
-  is simply not shown. Every text comes from texts.js; the art (emblem, road, dice and
-  resource icons) comes from the sprite in index.html, through svgElement() and
-  useElement() of board.js.
+  renderPanel(game) writes them from a game state (the JSON contract). Every text comes from
+  texts.js; the art (emblem, road, dice and resource icons) comes from the sprite in
+  index.html, through svgElement() and useElement() of board.js.
 */
 
 // The order of the resources in a card: the one of the JSON contract.
@@ -27,7 +25,7 @@ function renderPanel(game) {
 /** The winner message, or the text of the finished phase if the game is over and nobody is named. */
 function renderWinner(game) {
   const banner = document.getElementById("winner");
-  const winner = game.winner ?? null;
+  const winner = game.winner;
   const isOver = winner !== null || game.phase === "finished";
   banner.hidden = !isOver;
   banner.className = winner === null ? "winner" : `winner player-${winner}`; // colours the emblem
@@ -41,17 +39,22 @@ function renderWinner(game) {
 
 /**
  * The turn strip: the player who moves, with the emblem of their colour, and the phase.
- * Each part only shows if the state has it; with nothing to say the strip is hidden.
+ * With neither (the game is over) the strip is hidden.
  */
 function renderTurn(game) {
   const playerId = game.current_player;
-  const hasTurn = playerId !== null && playerId !== undefined;
+  const hasTurn = playerId !== null;
   // A finished game is already said by the banner, with or without a winner.
-  const hasPhase = Object.hasOwn(TEXTS.phases, game.phase) && game.phase !== "finished";
+  const hasPhase = game.phase !== "finished";
 
   const turn = document.getElementById("turn");
   turn.hidden = !hasTurn && !hasPhase;
+  turn.className = "turn";
   turn.classList.toggle("has-turn", hasTurn);
+  // In the initial phase the strip is a guide, in the colour of the player (B9).
+  if (hasTurn && game.phase === "setup") {
+    turn.classList.add("is-guide", `player-${playerId}`);
+  }
 
   const mark = document.getElementById("turn-mark");
   mark.hidden = !hasTurn;
@@ -66,10 +69,15 @@ function renderTurn(game) {
   phase.textContent = hasPhase ? TEXTS.phases[game.phase] : "";
 }
 
-/** The two dice as faces with their pips, and the total. Only if the state has the dice. */
+/** In the initial phase, says what to place in place of whose turn it is. */
+function renderSetupGuide(text) {
+  document.getElementById("current-player").textContent = text;
+}
+
+/** The two dice as faces with their pips, and the total. Hidden until they are rolled. */
 function renderDice(dice) {
   const element = document.getElementById("dice");
-  const hasDice = Array.isArray(dice) && dice.length === 2;
+  const hasDice = dice !== null;
   element.hidden = !hasDice;
   if (!hasDice) {
     element.replaceChildren();
@@ -100,7 +108,7 @@ function isDieFace(value) {
 }
 
 function renderPlayers(game) {
-  const cards = (game.players ?? []).map((player) => drawPlayerCard(player, game.current_player));
+  const cards = game.players.map((player) => drawPlayerCard(player, game.current_player));
   document.getElementById("players").replaceChildren(...cards);
 }
 
@@ -118,24 +126,13 @@ function drawPlayerCard(player, currentPlayer) {
 
   const head = htmlElement("header", "player-head");
   const name = htmlElement("h2", "player-name");
-  name.append(drawGlyph("icon-settlement", "plate-glyph"), TEXTS.players[player.id] ?? "");
-  head.append(name);
-  const hasPoints = Number.isInteger(player.victory_points);
-  if (hasPoints) {
-    head.append(stat("player-points", TEXTS.victoryPoints, String(player.victory_points)));
+  name.append(drawGlyph("icon-settlement", "plate-glyph"), TEXTS.players[player.id]);
+  head.append(name, stat("player-points", TEXTS.victoryPoints, String(player.victory_points)));
+  card.append(head, drawVictoryTrack(player.victory_points));
+  if (player.longest_road) {
+    card.append(drawLongestRoad());
   }
-  card.append(head);
-
-  if (hasPoints) {
-    card.append(drawVictoryTrack(player.victory_points));
-  }
-  const road = drawLongestRoad(player.longest_road);
-  if (road !== null) {
-    card.append(road);
-  }
-  if (player.resources) {
-    card.append(drawResources(player.resources));
-  }
+  card.append(drawResources(player.resources));
   return card;
 }
 
@@ -151,20 +148,10 @@ function drawVictoryTrack(points) {
   return track;
 }
 
-/**
- * The longest-road badge. longest_road is a boolean (true = holds it, so the badge) or a
- * number (the length of the road, so an outlined tag with it); anything else shows nothing.
- */
-function drawLongestRoad(longestRoad) {
-  const holdsIt = longestRoad === true;
-  if (!holdsIt && !Number.isFinite(longestRoad)) {
-    return null;
-  }
-  const badge = htmlElement("p", holdsIt ? "badge" : "badge is-length");
+/** The badge of the player who holds the longest road. */
+function drawLongestRoad() {
+  const badge = htmlElement("p", "badge");
   badge.append(drawGlyph("icon-road", "badge-icon"), htmlElement("span", "badge-label", TEXTS.longestRoad));
-  if (!holdsIt) {
-    badge.append(" ", htmlElement("span", "badge-value", String(longestRoad))); // the space is for screen readers
-  }
   return badge;
 }
 
@@ -174,9 +161,6 @@ function drawResources(resources) {
   list.setAttribute("aria-label", TEXTS.resourcesTitle);
   for (const resource of RESOURCE_ORDER) {
     const amount = resources[resource];
-    if (!Number.isInteger(amount)) {
-      continue;
-    }
     const name = TEXTS.resources[resource];
     const item = htmlElement("li", amount === 0 ? "resource is-empty" : "resource");
     item.dataset.resource = resource;

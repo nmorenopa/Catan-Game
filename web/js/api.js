@@ -26,9 +26,12 @@ async function createGame() {
   return request("/api/games", { method: "POST" });
 }
 
-/** Resolves with the state of an existing game. */
-async function getGame(gameId) {
-  return request(`/api/games/${encodeURIComponent(gameId)}`);
+/**
+ * Resolves with what `player` can build right now: {settlements, roads, cities}, three lists
+ * of ids (all empty when it is not the player's turn).
+ */
+async function getLegalMoves(gameId, player) {
+  return request(`/api/games/${encodeURIComponent(gameId)}/legal-moves?player=${encodeURIComponent(player)}`);
 }
 
 /*
@@ -54,6 +57,11 @@ async function placeRoad(gameId, player, edgeId) {
 /** Asks to turn the settlement of `player` on the vertex with id `vertexId` into a city. */
 async function upgradeToCity(gameId, player, vertexId) {
   return postMove(gameId, "cities", { player, vertex: vertexId });
+}
+
+/** Asks to trade 4 cards of `give` of `player` for 1 card of `get` with the bank. */
+async function tradeWithBank(gameId, player, give, get) {
+  return postMove(gameId, "trade", { player, give, get });
 }
 
 /** Asks to end the turn of `player`. */
