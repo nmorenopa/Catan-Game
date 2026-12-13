@@ -139,6 +139,7 @@
   --dur-base: 240ms; /* fades and text swaps */
   --dur-mid: 360ms; /* entrances, pops and the error shake */
   --dur-slow: 480ms; /* a piece landing */
+  --dur-roll: 600ms; /* the dice, and then the light on the tiles */
 
   --z-grain: 0;
   --z-content: 1;
@@ -200,7 +201,7 @@ body::before {
   One composition: the board plus a single panel (title, button, status).
   Narrow screens: the panel wrapper disappears (display: contents) so its parts sit
   around the board: title and button on top, status below. The board fills the width
-  but never grows taller than the screen, so it is always fully visible.
+  but stays short enough to leave the turn and the action bar on the screen with it.
 */
 .app {
   position: relative;
@@ -213,12 +214,13 @@ body::before {
     "status status";
   align-items: center;
   gap: var(--space);
-  width: min(100%, calc(max(18rem, var(--vh) - 12rem) + 2 * var(--space)));
+  width: min(100%, calc(max(18rem, var(--vh) - 22rem) + 2 * var(--space)));
   margin-inline: auto;
   padding: var(--space);
 }
 
 .panel       { display: contents; }
+.masthead    { display: contents; }
 .app-header  { grid-area: header; }
 .toolbar     { grid-area: toolbar; }
 .stage       { grid-area: board; }
@@ -258,7 +260,8 @@ body::before {
   font: 600 var(--text-md)/1 var(--font-ui);
   letter-spacing: 0.02em;
   cursor: pointer;
-  box-shadow: 0 3px 0 var(--color-amber-lip), 0 10px 16px -10px rgb(10 9 8 / 0.6);
+  --lip: var(--color-amber-lip);
+  box-shadow: 0 3px 0 var(--lip), 0 10px 16px -10px rgb(10 9 8 / 0.6);
   transition: transform var(--dur-fast) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
 }
@@ -288,7 +291,7 @@ body::before {
 @media (hover: hover) {
   .btn:hover:not(:disabled) {
     transform: translateY(-1px);
-    box-shadow: 0 4px 0 var(--color-amber-lip), 0 14px 18px -10px rgb(10 9 8 / 0.6);
+    box-shadow: 0 4px 0 var(--lip), 0 14px 18px -10px rgb(10 9 8 / 0.6);
   }
 
   .btn:hover:not(:disabled)::before {
@@ -298,7 +301,7 @@ body::before {
 
 .btn:active:not(:disabled) {
   transform: translateY(1px);
-  box-shadow: 0 2px 0 var(--color-amber-lip), 0 6px 10px -8px rgb(10 9 8 / 0.6);
+  box-shadow: 0 2px 0 var(--lip), 0 6px 10px -8px rgb(10 9 8 / 0.6);
 }
 
 .btn:active:not(:disabled)::before {
@@ -483,8 +486,22 @@ body::before {
 .tile-texture,
 .tile-light,
 .tile-bevel,
-.tile-icon {
+.tile-icon,
+.tile-glow {
   pointer-events: none;
+}
+
+/*
+  A tile whose number was rolled: a bright rim just inside it and a light warm tint. Only the
+  Motion section shows it.
+*/
+.tile-glow {
+  fill: #FFD36B;
+  fill-opacity: 0.26;
+  stroke: #FFE08A;
+  stroke-width: 0.11;
+  stroke-linejoin: round;
+  opacity: 0;
 }
 
 .tile-bevel polyline {
@@ -568,21 +585,36 @@ body::before {
 }
 
 /*
-  Graph edges. Without an owner, an invisible and fat line, only there to be pointed at; it
-  shows a little under the pointer. B9 will use data-edge-id to make them clickable.
-  With an owner (a road), a group: three copies of one wooden stick in the colours of the
-  player (shadow, side, top), so it has volume.
+  Graph edges. Each one is a group with a wide invisible line that takes the clicks. Without
+  an owner there is a second line that shows a little under the pointer. With an owner (a
+  road), three copies of one wooden stick in the colours of the player (shadow, side, top),
+  so it has volume.
 */
-line.edge {
+.edge-hit {
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+.edge-line {
   stroke: var(--color-paper);
   stroke-width: 0.2;
   stroke-linecap: round;
   opacity: 0;
+  pointer-events: none;
   transition: opacity var(--dur-fast) var(--ease-out);
 }
 
-line.edge:hover {
+.edge:hover .edge-line {
   opacity: 0.35;
+}
+
+/* In road mode the edges take the clicks, also right next to a vertex or a building. */
+#board[data-mode="road"] .vertex {
+  pointer-events: none;
+}
+
+#board[data-mode="road"] .edge {
+  cursor: pointer;
 }
 
 .road-shadow {
@@ -712,7 +744,7 @@ circle.vertex:hover {
 /*
   The status holds what changes during the game: the result, whose turn it is, the dice, one
   card per player and the tray of messages. Narrow screens: a sheet of its own under the board,
-  with the tray at the top so a message is never below the fold. Wide screens turn it back
+  with the tray near the top so a message is not below the fold. Wide screens turn it back
   into plain content of the panel (see the media query below).
 */
 .status {
@@ -730,6 +762,7 @@ circle.vertex:hover {
 /* They keep their size: when the screen is short, only the cards scroll (wide layout). */
 .winner,
 .turn,
+.actions,
 .dice,
 #messages {
   flex: none;
@@ -843,7 +876,64 @@ circle.vertex:hover {
   font-weight: 600;
 }
 
-/* The dice: two faces and the total. Static; the roll animation belongs to B8. */
+/*
+  The action bar: the two moves of the turn on top, the three pieces under them. They are
+  paper keys, quieter than the amber of .btn, which only the roll takes while it can be
+  used. A selected piece is an ink key pressed in; a key that cannot be used lies flat.
+*/
+.actions {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: var(--s-2);
+}
+
+.action-roll,
+.action-end {
+  grid-column: span 3;
+}
+
+.action-build {
+  grid-column: span 2;
+}
+
+.btn.action {
+  --lip: rgb(23 38 43 / 0.4);
+  min-height: 2.5rem;
+  padding: 0 var(--s-1);
+  border: 1px solid rgb(23 38 43 / 0.4);
+  background: var(--color-paper);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+}
+
+.btn.action-roll:not(:disabled) {
+  --lip: var(--color-amber-lip);
+  border-color: var(--color-amber-lip);
+  background: var(--color-amber);
+}
+
+.btn.action[aria-pressed="true"] {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+  color: var(--color-paper);
+  transform: translateY(2px);
+  box-shadow: inset 0 0 0 2px var(--color-amber), 0 1px 0 rgb(23 38 43 / 0.4);
+}
+
+/* The light tint of .btn would wash out the ink of a selected key. */
+.btn.action[aria-pressed="true"]::before {
+  opacity: 0;
+}
+
+.btn.action:disabled {
+  border-color: var(--color-line);
+  background: var(--color-bone-sunk);
+  color: var(--color-ink-muted);
+  cursor: default;
+  box-shadow: none;
+}
+
+/* The dice: two faces and the total. They roll when a new roll arrives (Motion). */
 .dice {
   display: flex;
   align-items: center;
@@ -1163,8 +1253,15 @@ circle.vertex:hover {
 /*
   Messages: a tray cut into the sheet; each message is a slip lying in it, with a hexagon,
   the shape of the tiles, cut out of its colour: sea for a note, red for an error. On a
-  narrow screen the tray comes first in the status, right under the board.
+  narrow screen the tray comes under the turn, the action bar and the dice, near the board.
 */
+.winner,
+.turn,
+.actions,
+.dice {
+  order: -2;
+}
+
 #messages {
   order: -1;
   display: flex;
@@ -1267,6 +1364,12 @@ circle.vertex:hover {
     --focus-ring: var(--color-ink);
   }
 
+  .masthead {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space);
+  }
+
   .app-title {
     color: var(--color-sea);
   }
@@ -1328,6 +1431,14 @@ circle.vertex:hover {
     padding-block: var(--s-1);
   }
 
+  .btn.action {
+    min-height: 2.125rem;
+  }
+
+  .actions {
+    gap: var(--s-1) var(--s-2);
+  }
+
   .plate-mark {
     width: 1.75rem;
     height: 1.75rem;
@@ -1373,9 +1484,39 @@ circle.vertex:hover {
 }
 
 @media (min-width: 40rem) and (min-aspect-ratio: 6/5) and (max-height: 840px) {
+  /*
+    A short, wide screen has room to the sides, not below: the panel takes what the board
+    leaves free and the two player cards sit side by side.
+  */
+  :root {
+    --panel-width: clamp(15rem, calc(100vw - var(--vh) - 1.5rem), 33rem);
+  }
+
+  .players {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  }
+
   .panel {
     gap: var(--s-3);
     padding: var(--s-3) var(--s-4);
+  }
+
+  /*
+    Title and button share a row where the panel is wide enough. The title takes the spare
+    width, so the button only grows to the full width when it wraps to a row of its own.
+  */
+  .masthead {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: var(--s-2) var(--s-3);
+  }
+
+  .app-header {
+    flex: 999 1 auto;
+  }
+
+  .toolbar {
+    flex: 1 0 auto;
   }
 
   .app-title {
@@ -1392,8 +1533,8 @@ circle.vertex:hover {
   How things move when the game changes. motion.js decides who: after a state is drawn it puts
   one of these classes on what changed (state-diff.js says what) and on nothing else, and the
   class goes when the animation ends. This section decides how: only transform and opacity,
-  150 to 600 ms, one ease-out everywhere. Hover and press (Controls and Board) answer the
-  pointer; what is here answers the game.
+  150 to 600 ms each (a roll chains two), one ease-out nearly everywhere. Hover and press
+  (Controls and Board) answer the pointer; what is here answers the game.
 
   --elapsed is how far into its animation motion.js starts an element that was drawn again
   in the middle of it: every delay subtracts it, so the animation continues where it was.
@@ -1505,11 +1646,34 @@ circle.vertex:hover {
   --slide: -70%;
 }
 
-#phase.is-changed,
-#dice .dice-faces.is-changed,
-#dice .dice-total.is-changed {
+#phase.is-changed {
   animation: value-in var(--dur-base) var(--ease-out) backwards;
   animation-delay: calc(0ms - var(--elapsed, 0ms));
+}
+
+/*
+  A roll, about 1.2 s in all: the two dice tumble and land on their faces (the second one a
+  moment later, turning the other way), the total appears, and then the tiles with that
+  number light up. Nothing waits for it: the values and the buttons are already in place.
+*/
+.die.is-rolling {
+  --turn: -360deg;
+  animation: die-roll var(--dur-roll) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * 60ms - var(--elapsed, 0ms));
+}
+
+.die + .die.is-rolling {
+  --turn: 360deg;
+}
+
+.dice-total.is-rolling {
+  animation: value-in var(--dur-base) var(--ease-out) backwards;
+  animation-delay: calc(var(--dur-slow) - var(--elapsed, 0ms));
+}
+
+.tile-glow.is-lit {
+  animation: tile-lit var(--dur-roll) var(--ease-in-out) backwards;
+  animation-delay: calc(var(--dur-roll) - var(--elapsed, 0ms));
 }
 
 .winner.is-new {
@@ -1607,6 +1771,33 @@ circle.vertex:hover {
   }
 }
 
+/* It comes down turning, touches the table, hops once and rests. */
+@keyframes die-roll {
+  0% {
+    opacity: 0;
+    transform: translateY(-1.25rem) rotate(var(--turn)) scale(1.25);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  84% {
+    transform: translateY(-0.25rem) rotate(calc(var(--turn) / -36)) scale(1.04);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+@keyframes tile-lit {
+  0% { opacity: 0; }
+  30% { opacity: 1; }
+  65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
 /*
   An error comes in and shakes: five short swings that die down in 360 ms. None goes further
   right than the 4px of padding of the tray, so the tray never grows a scrollbar for it.
@@ -1690,11 +1881,20 @@ circle.vertex:hover {
   .resource-count.is-up,
   .resource-count.is-down,
   #phase.is-changed,
-  #dice .dice-faces.is-changed,
-  #dice .dice-total.is-changed,
+  .die.is-rolling,
+  .dice-total.is-rolling,
   .winner.is-new {
     animation: fade-in var(--dur-base) var(--ease-out) backwards;
     animation-delay: calc(0ms - var(--elapsed, 0ms));
+  }
+
+  /* A light that only fades is no movement: it stays, without its wait. */
+  .tile-glow.is-lit {
+    animation-delay: calc(0ms - var(--elapsed, 0ms));
+  }
+
+  .btn.action[aria-pressed="true"] {
+    transform: none;
   }
 
   /* The cards have nothing to fade: the frame and the shadow change at once. */

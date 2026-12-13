@@ -31,12 +31,42 @@ async function getGame(gameId) {
   return request(`/api/games/${encodeURIComponent(gameId)}`);
 }
 
-/** Asks to place a settlement of `player` on the vertex with id `vertex` (used by B4). */
+/*
+  The moves. Each one resolves with the whole updated state of the game, or rejects with the
+  codes of the rules it breaks.
+*/
+
+/** Asks to roll the dice for `player`. */
+async function rollDice(gameId, player) {
+  return postMove(gameId, "roll", { player });
+}
+
+/** Asks to place a settlement of `player` on the vertex with id `vertex`. */
 async function placeSettlement(gameId, player, vertex) {
-  return request(`/api/games/${encodeURIComponent(gameId)}/settlements`, {
+  return postMove(gameId, "settlements", { player, vertex });
+}
+
+/** Asks to place a road of `player` on the edge with id `edgeId` ("a|b"). */
+async function placeRoad(gameId, player, edgeId) {
+  return postMove(gameId, "roads", { player, edge: edgeId });
+}
+
+/** Asks to turn the settlement of `player` on the vertex with id `vertexId` into a city. */
+async function upgradeToCity(gameId, player, vertexId) {
+  return postMove(gameId, "cities", { player, vertex: vertexId });
+}
+
+/** Asks to end the turn of `player`. */
+async function endTurn(gameId, player) {
+  return postMove(gameId, "end-turn", { player });
+}
+
+/** POSTs one move as JSON to /api/games/{id}/{route}. */
+async function postMove(gameId, route, move) {
+  return request(`/api/games/${encodeURIComponent(gameId)}/${route}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ player, vertex }),
+    body: JSON.stringify(move),
   });
 }
 

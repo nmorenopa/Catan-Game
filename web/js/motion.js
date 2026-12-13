@@ -14,13 +14,19 @@
   continue where they were instead of restarting or jumping.
 */
 
-// No animation lasts longer than 600 ms (styles.css): after this time none is still playing.
+// No single animation lasts longer than 600 ms (styles.css): after this time none is still
+// playing. A roll of the dice is the exception: its light on the tiles comes after the dice.
 const MOTION_WINDOW_MS = 650;
+const ROLL_WINDOW_MS = 1250;
 
 // The classes styles.css animates. Each one lasts exactly as long as its animation.
-const MOTION_CLASSES = ["is-new", "is-changed", "is-rising", "is-settling", "is-placed", "is-up", "is-down"];
+const MOTION_CLASSES = [
+  "is-new", "is-changed", "is-rising", "is-settling", "is-placed", "is-up", "is-down",
+  "is-rolling", "is-lit",
+];
 
 // The motions still playing, so a redraw in their middle can continue them: { run, startedAt }.
+// A `run` that plays longer than MOTION_WINDOW_MS says so in its `window`.
 let playing = [];
 
 // The timer that takes `is-entering` off each container that holds it.
@@ -33,7 +39,14 @@ const entranceTimers = new Map();
 function animateChanges(changes) {
   const now = performance.now();
   // A new game replaces everything on the page, so nothing from before can continue.
-  playing = changes.isNewGame ? [] : playing.filter((motion) => now - motion.startedAt < MOTION_WINDOW_MS);
+  playing = changes.isNewGame
+    ? []
+    : playing.filter((motion) => now - motion.startedAt < (motion.run.window ?? MOTION_WINDOW_MS));
+  // A new roll: the motions of the one before are over. Left in the list they would take the
+  // new dice first, and light the tiles of the old sum.
+  if (changes.dice?.to) {
+    playing = playing.filter((motion) => !motion.run.isRoll);
+  }
   for (const run of motionsFor(changes)) {
     playing.push({ run, startedAt: now });
   }
@@ -81,8 +94,8 @@ function motionsFor(changes) {
   if (changes.phase !== null) {
     motions.push(classMotion("#phase", "is-changed"));
   }
-  if (changes.dice !== null) {
-    motions.push(classMotion("#dice .dice-faces, #dice .dice-total", "is-changed"));
+  if (changes.dice !== null && changes.dice.to !== null) {
+    motions.push(...rollMotions(changes.dice.to));
   }
   if (changes.winner !== null && changes.winner.to !== null) {
     motions.push(classMotion("#winner", "is-new"));
@@ -92,6 +105,19 @@ function motionsFor(changes) {
     motions.push(...playerMotions(player));
   }
   return motions;
+}
+
+/**
+ * A new roll: the two dice and their total, and the light on the hexes whose number is the
+ * sum (none for a 7, which no hex has).
+ */
+function rollMotions([first, second]) {
+  const lit = `#board-layer .tile${byAttribute("data-number", first + second)} .tile-glow`;
+  return [
+    classMotion("#dice .die", "is-rolling"),
+    classMotion("#dice .dice-total", "is-rolling"),
+    classMotion(lit, "is-lit"),
+  ].map((run) => Object.assign(run, { isRoll: true, window: ROLL_WINDOW_MS }));
 }
 
 /** The motions of one player's card: points, resources and the longest-road badge. */
