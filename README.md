@@ -1,161 +1,173 @@
-# Catan - Web Game 🎮🎲♟️
+# Catan Web 🎮🎲♟️
 
-Versión web del juego de mesa **Catan**, hecha para Matemáticas Discretas I (2026-2).
-El tablero se modela como un grafo, y las reglas se apoyan en los temas del curso.
-El código está en inglés; la interfaz del juego, en español.
+Versión web del juego de mesa **Catan** para dos jugadores en el mismo computador, hecha para Matemáticas Discretas I (2026-2) en la UNAL.
+El tablero se modela como un grafo (54 vértices y 72 aristas) y las reglas se apoyan en los temas del curso: Dijkstra, Kruskal, Prim, union-find, relaciones de equivalencia y lógica proposicional.
+El código está en inglés; todo lo que ve el jugador, en español.
 
-## Conceptos del curso aplicados
-- **Teoría de grafos (eje principal):** el tablero es un grafo de 54 vértices y 72 aristas. Usamos Dijkstra, Kruskal y Prim.
-- **Relaciones de equivalencia:** construcción de los vértices, redes de caminos (union-find) y sumas de los dados.
-- **Lógica proposicional:** cada regla es una fórmula; si una jugada falla, se explica con De Morgan.
-
-## Estructura
-| Carpeta | Contenido |
-| --- | --- |
-| `game/` | Lógica del juego y matemática. Python puro, no importa FastAPI. |
-| `api/` | API con FastAPI que conecta `game/` con la web. |
-| `web/` | Interfaz con HTML, CSS y JavaScript, sin frameworks. Todo el texto en español vive en `web/js/texts.js`. |
-| `tests/` | Pruebas con pytest. |
+**Integrantes:** Moreno Parra Nicolás · Rincón Rodríguez Brayan Santiago · Romero Torres Marlon Camilo
 
 ---
 
-## 1. Preparar el proyecto (solo la primera vez)
+## Jugar en línea
 
-Todo se hace en **Git Bash**. Necesitan Git, Python 3.10 o superior y acceso de colaborador al repositorio.
+👉 **https://nmorenopa.github.io/Catan-Game/**
 
-**1.1 Decirle a Git quién eres** (una sola vez por computador):
+- No hay que instalar nada. La **primera carga tarda unos segundos**: el navegador descarga Python (unos 8 MB) para correr el juego. Las siguientes visitas son más rápidas.
+- El enlace funciona cuando el código llegue a `main` y GitHub Pages esté activado (ver [Publicar](#publicar-en-github-pages)). Mientras tanto, jueguen en local.
+
+---
+
+## Correr en local
+
+### Requisitos
+- **Python 3.11 o superior** (probado con 3.14). Para saber cuál tienen: `python --version` (en Windows también `py --version`).
+- **Git**.
+
+### 1. Descargar el proyecto
+Igual en todos los sistemas:
 ```bash
-git config --global user.name "Tu Nombre"
-git config --global user.email "tu_correo@unal.edu.co"
-```
-
-**1.2 Descargar el repositorio:**
-```bash
-cd ~/Desktop
 git clone https://github.com/nmorenopa/Catan-Game.git
 cd Catan-Game
 ```
 
-**1.3 Crear y activar el entorno virtual, e instalar las librerías:**
-```bash
-python -m venv .venv
-source .venv/Scripts/activate
-pip install -r requirements.txt
+### 2. Crear y activar el entorno virtual
+Elijan la terminal que usan:
+
+**Windows, PowerShell**
+```powershell
+py -m venv .venv
+.venv\Scripts\Activate.ps1
 ```
-Si `python` no funciona, prueben con `py`. Cuando el entorno está activo, la terminal muestra `(.venv)` al inicio de la línea.
-
-## 2. Ejecutar la app
-
-Cada vez que abran una terminal nueva, primero activen el entorno:
-```bash
-cd ~/Desktop/Catan-Game
-source .venv/Scripts/activate
-uvicorn api.main:app --reload
+Si aparece un error que dice que *la ejecución de scripts está deshabilitada*, ejecuten esto y vuelvan a activar (solo cambia esa ventana):
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
+.venv\Scripts\Activate.ps1
 ```
-- Juego: http://127.0.0.1:8000
-- Documentación interactiva de la API: http://127.0.0.1:8000/docs
-- Para detener el servidor: `Ctrl + C`
 
-**Correr las pruebas:**
+**Windows, Git Bash**
+```bash
+py -m venv .venv
+source .venv/Scripts/activate
+```
+
+**Mac y Linux**
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
+
+En Windows, si `py` no existe, usen `python`. Con el entorno activo, la terminal muestra `(.venv)` al inicio de la línea, y desde ahí `python` es el del entorno en todos los sistemas.
+
+### 3. Instalar las librerías
+```bash
+python -m pip install -r requirements.txt
+```
+
+### 4. Abrir el juego
+```bash
+python -m uvicorn api.main:app --reload
+```
+- **Juego:** http://127.0.0.1:8000
+- **Documentación interactiva de la API:** http://127.0.0.1:8000/docs
+- **Detener el servidor:** `Ctrl + C`
+
+Usen `python -m uvicorn` y no solo `uvicorn`: en Windows el comando `uvicorn` a veces no está en el PATH.
+
+**Cada vez que abran una terminal nueva**, entren a la carpeta y activen el entorno (paso 2, solo la línea de activación) antes de correr el juego.
+
+---
+
+## Pruebas
+Con el entorno activo:
 ```bash
 python -m pytest
 ```
 
 ---
 
-## 3. Cómo trabajamos con Git: ramas y pull requests
+## Probar el modo GitHub Pages en local (sin FastAPI)
 
-**Regla principal: nadie trabaja ni hace push directo a `main`.** Cada tarea se hace en su propia rama y entra a `main` solo con un pull request (PR) que otro integrante revisa.
-
-### Paso 1 — Actualizar `main` antes de empezar
+Así se ve el juego publicado: el navegador corre el Python del juego con [Pyodide](https://pyodide.org), sin servidor de la API. Necesita internet para descargar Pyodide.
 ```bash
-git checkout main
-git pull origin main
+python scripts/build_pages.py
+cd _site
+python -m http.server 8080
+```
+Abran **http://127.0.0.1:8080/?backend=pyodide**. Sin `?backend=pyodide`, en una dirección local la página busca el servidor de FastAPI; en `*.github.io` usa Pyodide sola.
+
+No sirve abrir `index.html` con doble clic: desde `file://` el navegador bloquea la carga de los archivos de Python.
+
+`build_pages.py` arma la carpeta `_site/` (no se sube a Git). Vuelvan a correrlo después de cambiar el código.
+
+---
+
+## Publicar en GitHub Pages
+- El workflow `.github/workflows/pages.yml` publica el sitio **cada vez que algo llega a `main`**: primero corre las pruebas y, si fallan, no publica. También se puede lanzar a mano en **Actions → Pages → Run workflow**.
+- **Una sola vez, el dueño del repositorio** activa **Settings → Pages → Build and deployment → Source: GitHub Actions**. Si el workflow corrió antes de activarlo, vuelvan a lanzarlo.
+- Con el plan gratis de GitHub, **el repositorio debe ser público** para tener Pages.
+
+---
+
+## Estructura del proyecto
+| Carpeta | Contenido |
+| --- | --- |
+| `game/` | Reglas y matemática del juego. Python puro: no importa FastAPI. |
+| `api/` | La API con FastAPI (`main.py`, `routes.py`). La lógica de cada endpoint está en `service.py`, sin FastAPI, para que el mismo código corra también en el navegador con Pyodide, que no puede ejecutar FastAPI. |
+| `web/` | Interfaz en HTML, CSS y JavaScript, sin frameworks. Todos los textos en español viven en `web/js/texts.js`. |
+| `tests/` | Pruebas con pytest. |
+| `scripts/` | `build_pages.py`: arma el sitio estático de GitHub Pages en `_site/`. |
+
+---
+
+## Flujo de trabajo del equipo
+
+### Las ramas
+- **`main`**: protegida. Solo recibe `dev` el día de la entrega, y eso publica el sitio.
+- **`dev`**: la rama de integración, donde se juntan los cambios de todos.
+- **Una rama personal por persona**: `nicolas`, `santi` y `marlon`. Cada uno trabaja solo en la suya.
+
+### La primera vez en un computador
+```bash
+git config --global user.name "Tu Nombre"
+git config --global user.email "tu_correo@unal.edu.co"
 ```
 
-### Paso 2 — Crear una rama para la tarea
-Nombre de la rama: `tu-nombre/tarea-corta`, en minúsculas y con guiones.
-```bash
-git checkout -b marlon/board-graph
-```
-Esto crea la rama y te cambia a ella. Para saber en qué rama estás: `git branch` (la actual tiene un `*`).
-
-### Paso 3 — Trabajar y revisar los cambios
-Programa normalmente. Para ver qué archivos cambiaste:
-```bash
-git status
-git diff
-```
-
-### Paso 4 — Hacer commit
-Primero agrega los archivos y luego guarda el commit con un mensaje corto **en inglés** que diga qué hace el cambio:
-```bash
-git add game/board.py tests/test_board.py
-git commit -m "Build board vertices as equivalence classes"
-```
-Pueden hacer varios commits pequeños en la misma rama. Antes de cada commit, corran `python -m pytest`.
-
-### Paso 5 — Subir la rama a GitHub
-La primera vez que subes una rama:
-```bash
-git push -u origin marlon/board-graph
-```
-Las siguientes veces, en esa misma rama, basta con `git push`.
-
-### Paso 6 — Abrir el pull request
-1. Entra a https://github.com/nmorenopa/Catan-Game. Aparece un aviso amarillo con el botón **Compare & pull request**; dale clic.
-2. Revisa que diga **base: `main`** ← **compare: `tu-rama`**.
-3. Escribe un título claro y, en la descripción, qué hiciste y cómo probarlo.
-4. En **Reviewers**, elige a un compañero.
-5. Clic en **Create pull request**.
-
-### Paso 7 — Revisar y unir (lo hace otro integrante)
-1. En la pestaña **Files changed**, lee el código y deja comentarios si algo no se entiende.
-2. Descarga la rama y pruébala en tu computador:
+### Cada tarea
+1. **Actualizar tu rama desde `dev`** antes de empezar:
    ```bash
+   git switch tu-rama
+   git pull
    git fetch origin
-   git checkout marlon/board-graph
-   python -m pytest
+   git merge origin/dev
    ```
-3. Si todo está bien: **Review changes → Approve**, y luego **Merge pull request**.
-
-### Paso 8 — Después del merge
-Vuelve a `main`, actualízala y borra la rama vieja. Para la siguiente tarea, crea una rama nueva (Paso 2).
-```bash
-git checkout main
-git pull origin main
-git branch -d marlon/board-graph
-```
-
-### Traer a tu rama lo último de `main`
-Si un compañero ya unió algo que necesitas:
-```bash
-git checkout main
-git pull origin main
-git checkout marlon/board-graph
-git merge main
-```
+2. **Trabajar y probar.** Antes de cada commit: `python -m pytest`.
+3. **Commit y push**, con un mensaje corto **en inglés**:
+   ```bash
+   git add archivo1 archivo2
+   git commit -m "Add the trade with the bank"
+   git push
+   ```
+4. **Pull request de tu rama hacia `dev`**, **nunca hacia `main`**: en GitHub, **Compare & pull request**, y revisen que diga **base: `dev`** ← **compare: `tu-rama`**.
+5. **Revisión cruzada:** otro integrante lee el PR, lo prueba en su computador y, si está bien, lo aprueba y hace el merge.
+6. **El día de la entrega:** un PR de `dev` hacia `main`.
 
 ### Si aparece un conflicto
-Git marca el archivo con `<<<<<<<`, `=======` y `>>>>>>>`. Abre el archivo, deja la versión correcta, borra esas marcas y luego:
+Git marca el archivo con `<<<<<<<`, `=======` y `>>>>>>>`. Dejen la versión correcta, borren esas marcas y luego:
 ```bash
 git add archivo-con-conflicto
 git commit
 ```
-Si no sabes cuál versión dejar, pregúntale al compañero que escribió la otra parte.
-
-### Errores comunes
-| Mensaje o situación | Solución |
-| --- | --- |
-| `uvicorn: command not found` | No activaste el entorno: `source .venv/Scripts/activate` |
-| `rejected ... fetch first` al hacer push | Tu rama está atrasada: `git pull` y vuelve a hacer push |
-| Hiciste cambios estando en `main` | Antes de hacer commit, crea la rama: `git checkout -b tu-nombre/tarea`; los cambios se van contigo |
-| `Your local changes would be overwritten` | Guarda tus cambios con un commit (o `git stash`) antes de cambiar de rama |
-| GitHub pide usuario y contraseña | Inicia sesión en la ventana del navegador que abre Git; la contraseña normal ya no funciona en la terminal |
+Si no saben cuál versión dejar, pregúntenle a quien escribió la otra parte.
 
 ---
 
-## Equipo
-- Moreno Parra Nicolás
-- Rincón Rodríguez Brayan Santiago
-- Romero Torres Marlon Camilo
+## Problemas comunes
+| Situación | Solución |
+| --- | --- |
+| `uvicorn: command not found` o `uvicorn no se reconoce` | Usen `python -m uvicorn api.main:app --reload` con el entorno activo. |
+| PowerShell: *la ejecución de scripts está deshabilitada* | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass` y vuelvan a activar el entorno. |
+| `No module named ...` | El entorno no está activo, o falta `python -m pip install -r requirements.txt`. |
+| El puerto 8000 u 8080 está ocupado | Cierren el otro servidor, o usen otro puerto: `--port 8001` en uvicorn, `python -m http.server 8081`. |
+| En `_site`, *Nueva partida* dice *Algo salió mal* | Falta `?backend=pyodide` al final de la dirección. |
+| La página en línea no carga y dice que revisen la conexión | Pyodide se descarga de internet: revisen la conexión y pulsen **Reintentar**. |
+| `rejected ... fetch first` al hacer push | Su rama está atrasada: `git pull` y vuelvan a hacer push. |
