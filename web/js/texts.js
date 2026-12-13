@@ -8,6 +8,17 @@ const TEXTS = {
   newGame: "Nueva partida",
   loading: "Cargando…",
   loaderSkip: "Haz clic para empezar",
+  loaderRetry: "Reintentar",
+
+  // The game in Python, run in the browser where there is no server (Pyodide, on GitHub
+  // Pages): what the loading screen says while each part loads, and if it cannot.
+  engine: {
+    python: "Descargando Python…",
+    pydantic: "Cargando pydantic…",
+    rules: "Cargando las reglas del juego…",
+    failed: "No se pudo cargar el juego. Revisa tu conexión a internet y vuelve a intentarlo.",
+  },
+
   boardLabel: "Tablero",
   sampleNotice: "Este es un tablero de ejemplo. Pulsa «Nueva partida» para empezar.",
   createGameFirst: "Primero crea una partida con «Nueva partida».",
@@ -130,9 +141,9 @@ const TEXTS = {
     desert: "Desierto",
   },
 
-  // One message per error code of the contract, plus the two of the client
-  // (NETWORK_ERROR and UNKNOWN_ERROR). UNKNOWN_ERROR is also what api.js shows for
-  // any code that is not listed here.
+  // One message per error code of the contract, plus the three of the client
+  // (NETWORK_ERROR, ENGINE_UNAVAILABLE and UNKNOWN_ERROR). UNKNOWN_ERROR is also what
+  // api.js shows for any code that is not listed here.
   errors: {
     VERTEX_OCCUPIED: "Esa intersección ya está ocupada.",
     DISTANCE_RULE: "Regla de distancia: no puede haber otro poblado en una intersección vecina.",
@@ -149,6 +160,7 @@ const TEXTS = {
     EDGE_NOT_FOUND: "Ese borde no existe en el tablero.",
     SAME_RESOURCE: "No puedes cambiar un recurso por el mismo recurso.",
     NETWORK_ERROR: "No hay conexión con el servidor. Revisa que esté encendido e inténtalo de nuevo.",
+    ENGINE_UNAVAILABLE: "El juego no se pudo cargar. Revisa tu conexión a internet y recarga la página.",
     UNKNOWN_ERROR: "Algo salió mal. Inténtalo de nuevo.",
   },
 };

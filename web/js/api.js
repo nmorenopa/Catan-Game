@@ -1,16 +1,18 @@
 /*
-  The only door to the server (B2): no other file calls fetch.
+  The only door to the game (B2): no other file knows where the game runs.
 
-  Every function resolves with the JSON of a 2xx response and rejects with an ApiError.
+  The rules are in Python (game/), and two backends answer with the same functions and the
+  same JSON, because both run api/service.py:
+  - HTTP: the FastAPI server that serves this page (local, with uvicorn).
+  - Pyodide: the same Python, run in the browser where there is no server (GitHub Pages);
+    see pyodide.js.
+  chooseBackend() picks one when the page loads. Every function resolves with the JSON of the
+  answer and rejects with an ApiError, read in the same way for both (answerBody).
 */
-
-// Empty while FastAPI serves this page (local). In the future: the URL of the server,
-// or the Pyodide mode for GitHub Pages.
-const API_BASE = "";
 
 class ApiError extends Error {
   /**
-   * @param {number} status HTTP status, or 0 if the server did not answer.
+   * @param {number} status HTTP status, or 0 if nothing answered.
    * @param {string[]} codes English error codes, never empty. texts.js translates them.
    */
   constructor(status, codes) {
@@ -21,71 +23,101 @@ class ApiError extends Error {
   }
 }
 
-/** Creates a game and resolves with its state. */
-async function createGame() {
-  return request("/api/games", { method: "POST" });
-}
-
 /**
- * Resolves with what `player` can build right now: {settlements, roads, cities}, three lists
- * of ids (all empty when it is not the player's turn).
+ * "pyodide" on GitHub Pages (*.github.io) and "http" anywhere else. ?backend=pyodide or
+ * ?backend=http in the address forces one.
  */
-async function getLegalMoves(gameId, player) {
-  return request(`/api/games/${encodeURIComponent(gameId)}/legal-moves?player=${encodeURIComponent(player)}`);
+function chooseBackend() {
+  const forced = new URLSearchParams(location.search).get("backend");
+  if (forced === "http" || forced === "pyodide") {
+    return forced;
+  }
+  return location.hostname.endsWith(".github.io") ? "pyodide" : "http";
 }
 
-/*
-  The moves. Each one resolves with the whole updated state of the game, or rejects with the
-  codes of the rules it breaks.
-*/
+/** The HTTP backend: the API of api/routes.py, on the server that serves this page. */
+const HTTP_BACKEND = {
+  /** Creates a game and resolves with its state. */
+  async createGame() {
+    return request("/api/games", { method: "POST" });
+  },
 
-/** Asks to roll the dice for `player`. */
-async function rollDice(gameId, player) {
-  return postMove(gameId, "roll", { player });
-}
+  /**
+   * Resolves with what `player` can build right now: {settlements, roads, cities}, three
+   * lists of ids (all empty when it is not the player's turn).
+   */
+  async getLegalMoves(gameId, player) {
+    return request(`/api/games/${encodeURIComponent(gameId)}/legal-moves?player=${encodeURIComponent(player)}`);
+  },
 
-/** Asks to place a settlement of `player` on the vertex with id `vertex`. */
-async function placeSettlement(gameId, player, vertex) {
-  return postMove(gameId, "settlements", { player, vertex });
-}
+  /*
+    The moves. Each one resolves with the whole updated state of the game, or rejects with
+    the codes of the rules it breaks.
+  */
 
-/** Asks to place a road of `player` on the edge with id `edgeId` ("a|b"). */
-async function placeRoad(gameId, player, edgeId) {
-  return postMove(gameId, "roads", { player, edge: edgeId });
-}
+  /** Asks to roll the dice for `player`. */
+  async rollDice(gameId, player) {
+    return postMove(gameId, "roll", { player });
+  },
 
-/** Asks to turn the settlement of `player` on the vertex with id `vertexId` into a city. */
-async function upgradeToCity(gameId, player, vertexId) {
-  return postMove(gameId, "cities", { player, vertex: vertexId });
-}
+  /** Asks to place a settlement of `player` on the vertex with id `vertex`. */
+  async placeSettlement(gameId, player, vertex) {
+    return postMove(gameId, "settlements", { player, vertex });
+  },
 
-/** Asks to trade 4 cards of `give` of `player` for 1 card of `get` with the bank. */
-async function tradeWithBank(gameId, player, give, get) {
-  return postMove(gameId, "trade", { player, give, get });
-}
+  /** Asks to place a road of `player` on the edge with id `edgeId` ("a|b"). */
+  async placeRoad(gameId, player, edgeId) {
+    return postMove(gameId, "roads", { player, edge: edgeId });
+  },
 
-/** Asks to end the turn of `player`. */
-async function endTurn(gameId, player) {
-  return postMove(gameId, "end-turn", { player });
-}
+  /** Asks to turn the settlement of `player` on the vertex with id `vertexId` into a city. */
+  async upgradeToCity(gameId, player, vertexId) {
+    return postMove(gameId, "cities", { player, vertex: vertexId });
+  },
 
-/*
-  The questions about the board (B11). They change nothing, and what they resolve with is not
-  a game state.
-*/
+  /** Asks to trade 4 cards of `give` of `player` for 1 card of `get` with the bank. */
+  async tradeWithBank(gameId, player, give, get) {
+    return postMove(gameId, "trade", { player, give, get });
+  },
 
-/**
- * Asks for a cheapest way for `player` to join the vertices `fromId` and `toId` with roads:
- * {vertices, cost}, the ids in order and the roads still to build.
- */
-async function findPath(gameId, player, fromId, toId) {
-  return postMove(gameId, "path", { player, from: fromId, to: toId });
-}
+  /** Asks to end the turn of `player`. */
+  async endTurn(gameId, player) {
+    return postMove(gameId, "end-turn", { player });
+  },
 
-/** Asks for a light tree that joins the vertices `vertexIds`: {edges, cost}. */
-async function minimumNetwork(gameId, vertexIds) {
-  return postMove(gameId, "network", { vertices: vertexIds });
-}
+  /*
+    The questions about the board (B11). They change nothing, and what they resolve with is
+    not a game state.
+  */
+
+  /**
+   * Asks for a cheapest way for `player` to join the vertices `fromId` and `toId` with roads:
+   * {vertices, cost}, the ids in order and the roads still to build.
+   */
+  async findPath(gameId, player, fromId, toId) {
+    return postMove(gameId, "path", { player, from: fromId, to: toId });
+  },
+
+  /** Asks for a light tree that joins the vertices `vertexIds`: {edges, cost}. */
+  async minimumNetwork(gameId, vertexIds) {
+    return postMove(gameId, "network", { vertices: vertexIds });
+  },
+};
+
+// The functions the rest of the page calls: those of the backend in use. The Pyodide backend
+// (pyodide.js) has exactly these, with the same arguments.
+const {
+  createGame,
+  getLegalMoves,
+  rollDice,
+  placeSettlement,
+  placeRoad,
+  upgradeToCity,
+  tradeWithBank,
+  endTurn,
+  findPath,
+  minimumNetwork,
+} = chooseBackend() === "pyodide" ? pyodideBackend() : HTTP_BACKEND;
 
 /** POSTs a move or a question as JSON to /api/games/{id}/{route}. */
 async function postMove(gameId, route, move) {
@@ -108,7 +140,7 @@ async function request(path, options) {
   let response;
   let text;
   try {
-    response = await fetch(API_BASE + path, options);
+    response = await fetch(path, options);
     text = await response.text();
   } catch {
     throw new ApiError(0, ["NETWORK_ERROR"]);
@@ -122,11 +154,18 @@ async function request(path, options) {
   } catch {
     throw new ApiError(response.status, ["UNKNOWN_ERROR"]);
   }
+  return answerBody(response.status, body);
+}
 
-  if (response.ok) {
+/**
+ * What a backend resolves with for an answer with this status and JSON body: the body if
+ * the status is 2xx, and otherwise an ApiError with the codes of the body.
+ */
+function answerBody(status, body) {
+  if (status >= 200 && status < 300) {
     return body;
   }
-  throw new ApiError(response.status, errorCodes(body));
+  throw new ApiError(status, errorCodes(body));
 }
 
 /**
