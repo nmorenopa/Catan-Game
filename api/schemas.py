@@ -2,6 +2,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+ResourceName = Literal["brick", "lumber", "wool", "grain", "ore"]  # R, without the desert
+
 
 class Hexagon(BaseModel):
     id: str
@@ -53,6 +55,12 @@ class GameState(BaseModel):
     winner: int | None
 
 
+class LegalMoves(BaseModel):  # body of GET /legal-moves
+    settlements: list[str]  # vertex ids
+    roads: list[str]  # edge ids "a|b"
+    cities: list[str]  # vertex ids
+
+
 class PlayerAction(BaseModel):  # body of /roll and /end-turn
     player: int
 
@@ -70,3 +78,9 @@ class PutSettlement(BaseModel):
 class PutRoad(BaseModel):
     player: int
     edge: str  # "a|b": the ids of its two vertices
+
+
+class Trade(BaseModel):  # body of /trade: TRADE_RATE cards of `give` for 1 of `get`
+    player: int
+    give: ResourceName
+    get: ResourceName

@@ -11,6 +11,15 @@ Corner = tuple[Cube, int]  # (h, k): corner k of hex h, and also side k of hex h
 Edge = frozenset[Cube]  # {u, v}: an unordered pair of vertices
 
 
+def edge_to_id(edge: Edge) -> str:
+    """Text id "a|b" of the edge {a, b} in the JSON contract, with a < b.
+
+    {a, b} is an unordered pair, so a and b are sorted first: the id is a
+    function of the set, the same for {a, b} and {b, a}."""
+    a, b = sorted(edge)
+    return f"{a.to_id()}|{b.to_id()}"
+
+
 def hexes_in_radius(n: int) -> frozenset[Cube]:
     """H_n = {h in C : d(h, O) <= n}, the hexes at distance at most n from the center."""
     if n < 0:
@@ -147,7 +156,7 @@ class Board:
         for edge in self.edges:
             a, b = sorted(edge)
             edges.append({
-                "id": f"{a.to_id()}|{b.to_id()}",
+                "id": edge_to_id(edge),
                 "a": a.to_id(),
                 "b": b.to_id(),
                 "owner": roads.get(edge),
