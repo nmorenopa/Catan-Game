@@ -11,6 +11,25 @@ DATA = STANDARD.to_dict()
 POSITION = {v["id"]: (v["x"], v["y"]) for v in DATA["vertices"]}
 
 
+def _empty_player(i: int) -> dict:
+    """A player of the extended contract at the start of a game."""
+    return {
+        "id": i,
+        "resources": {"brick": 0, "lumber": 0, "wool": 0, "grain": 0, "ore": 0},
+        "victory_points": 0,
+        "longest_road": False,
+    }
+
+
+NEW_GAME_FIELDS = {
+    "players": [_empty_player(0), _empty_player(1)],
+    "current_player": 0,
+    "phase": "setup",
+    "dice": None,
+    "winner": None,
+}
+
+
 def test_center_hex_is_drawn_at_the_origin():
     assert to_pixel(ORIGIN) == (0.0, 0.0)
 
@@ -29,12 +48,12 @@ def test_to_pixel_is_linear():
 def test_json_has_exactly_the_contract_fields():
     assert set(DATA) == {"hexes", "vertices", "edges"}
     assert all(set(h) == {"id", "resource", "number", "x", "y"} for h in DATA["hexes"])
-    assert all(set(v) == {"id", "x", "y", "owner"} for v in DATA["vertices"])
+    assert all(set(v) == {"id", "x", "y", "owner", "building"} for v in DATA["vertices"])
     assert all(set(e) == {"id", "a", "b", "owner"} for e in DATA["edges"])
 
 
 def test_json_validates_against_the_api_schema():
-    game = {"id": "a1b2c3", **DATA, "players": [{"id": 0}, {"id": 1}], "current_player": 0}
+    game = {"id": "a1b2c3", **DATA, **NEW_GAME_FIELDS}
     GameState.model_validate(game)
 
 
@@ -81,7 +100,7 @@ def test_json_keeps_the_board_order():
 
 def test_defaults_before_resources_and_settlements():
     assert all(h["resource"] == "desert" and h["number"] is None for h in DATA["hexes"])
-    assert all(v["owner"] is None for v in DATA["vertices"])
+    assert all(v["owner"] is None and v["building"] is None for v in DATA["vertices"])
     assert all(e["owner"] is None for e in DATA["edges"])
 
 
@@ -92,3 +111,15 @@ def test_resources_numbers_and_settlements_are_written():
     assert data["hexes"][0]["number"] == 8
     assert data["vertices"][0]["owner"] == 1
     assert all(other["owner"] is None for other in data["vertices"][1:])
+
+
+def test_buildings_and_roads_are_written():
+    v, w = STANDARD.vertices[0], STANDARD.vertices[10]
+    edge = STANDARD.edges[0]
+    data = STANDARD.to_dict(settlements={v: 0, w: 1}, cities={w}, roads={edge: 1})
+    building = {item["id"]: item["building"] for item in data["vertices"]}
+    assert building[v.to_id()] == "settlement"
+    assert building[w.to_id()] == "city"
+    assert sum(b is not None for b in building.values()) == 2
+    assert data["edges"][0]["owner"] == 1
+    assert all(e["owner"] is None for e in data["edges"][1:])

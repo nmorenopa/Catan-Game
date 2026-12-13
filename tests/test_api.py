@@ -6,7 +6,10 @@ from api.main import app
 
 client = TestClient(app)
 
-CONTRACT_KEYS = {"id", "hexes", "vertices", "edges", "players", "current_player"}
+CONTRACT_KEYS = {
+    "id", "hexes", "vertices", "edges", "players", "current_player", "phase", "dice", "winner",
+}
+NO_RESOURCES = {"brick": 0, "lumber": 0, "wool": 0, "grain": 0, "ore": 0}
 
 
 def new_game() -> dict:
@@ -55,8 +58,15 @@ def test_create_game_returns_201_with_contract_keys():
     assert len(body["hexes"]) == 19
     assert len(body["vertices"]) == 54
     assert len(body["edges"]) == 72
-    assert body["players"] == [{"id": 0}, {"id": 1}]
+    assert body["players"] == [
+        {"id": i, "resources": NO_RESOURCES, "victory_points": 0, "longest_road": False}
+        for i in (0, 1)
+    ]
     assert body["current_player"] == 0
+    assert body["phase"] == "setup"
+    assert body["dice"] is None
+    assert body["winner"] is None
+    assert all(v["building"] is None for v in body["vertices"])
 
 
 def test_new_game_sends_the_dealt_resources_and_numbers():
@@ -98,7 +108,10 @@ def test_valid_settlement_sets_owner_and_waits_for_the_road():
     body = response.json()
     owners = {v["id"]: v["owner"] for v in body["vertices"]}
     assert owners[vertex_id] == 0
+    buildings = {v["id"]: v["building"] for v in body["vertices"]}
+    assert buildings[vertex_id] == "settlement"
     assert body["current_player"] == 0
+    assert body["players"][0]["victory_points"] == 1
 
 
 def test_occupied_vertex_returns_vertex_occupied():

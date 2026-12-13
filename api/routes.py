@@ -1,8 +1,9 @@
+from collections.abc import Callable
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 
-from api.schemas import GameState, PutRoad, PutSettlement
+from api.schemas import GameState, PlayerAction, PutCity, PutRoad, PutSettlement
 from game.board import Edge
 from game.coordinates import Cube
 from game.game import Game, IllegalMove
@@ -14,6 +15,24 @@ games_store: dict[str, Game] = {}
 
 # Error format: GAME_NOT_FOUND, VERTEX_NOT_FOUND and EDGE_NOT_FOUND are a plain string in "detail";
 # an illegal move (IllegalMove) is a LIST of codes in "detail".
+
+
+def run_move(game_id: str, move: Callable[[Game], None], not_found: str | None = None) -> GameState:
+    """Apply a move to a stored game and translate its errors to HTTP.
+
+    IllegalMove -> 400 with the list of codes; ValueError -> 404 with `not_found`
+    (a malformed id, or a vertex or edge that is not on the board)."""
+    game = find_game(game_id)
+    try:
+        move(game)
+    except ValueError:
+        if not_found is None:
+            raise
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=not_found)
+    except IllegalMove as error:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=error.codes)
+
+    return to_game_state(game_id, game)
 
 
 @router.get("/health")
@@ -39,47 +58,46 @@ def create_game() -> GameState:
 
 
 @router.post("/games/{game_id}/settlements", response_model=GameState)
-def put_settlement(game_id: str, element: PutSettlement) -> GameState:
-    game = find_game(game_id)
-
-    try:
-        vertex = Cube.from_id(element.vertex)
-        game.place_settlement(element.player, vertex)
-    except ValueError:
-        # Malformed id, or a vertex that is not on the board.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="VERTEX_NOT_FOUND",
-        )
-    except IllegalMove as error:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=error.codes,
-        )
-
-    return to_game_state(game_id, game)
+def put_settlement(game_id: str, body: PutSettlement) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.place_settlement(body.player, Cube.from_id(body.vertex)),
+        not_found="VERTEX_NOT_FOUND",
+    )
 
 
 @router.post("/games/{game_id}/roads", response_model=GameState)
-def put_road(game_id: str, element: PutRoad) -> GameState:
-    game = find_game(game_id)
+def put_road(game_id: str, body: PutRoad) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.place_road(body.player, parse_edge(body.edge)),
+        not_found="EDGE_NOT_FOUND",
+    )
 
-    try:
-        edge = parse_edge(element.edge)
-        game.place_road(element.player, edge)
-    except ValueError:
-        # Malformed id, or a pair of vertices that is not an edge of the board.
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="EDGE_NOT_FOUND",
-        )
-    except IllegalMove as error:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail=error.codes,
-        )
 
-    return to_game_state(game_id, game)
+@router.post("/games/{game_id}/cities", response_model=GameState)
+def put_city(game_id: str, body: PutCity) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.upgrade_to_city(body.player, Cube.from_id(body.vertex)),
+        not_found="VERTEX_NOT_FOUND",
+    )
+
+
+@router.post("/games/{game_id}/roll", response_model=GameState)
+def roll(game_id: str, body: PlayerAction) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.roll_dice(body.player),
+    )
+
+
+@router.post("/games/{game_id}/end-turn", response_model=GameState)
+def end_turn(game_id: str, body: PlayerAction) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.end_turn(body.player),
+    )
 
 
 def parse_edge(text: str) -> Edge:
@@ -108,12 +126,26 @@ def to_game_state(game_id: str, game: Game) -> GameState:
         numbers=game.numbers,
         settlements=game.settlements,
         roads=game.roads,
+        cities=game.cities,
     )
+    points = game.victory_points()
+    players = [
+        {
+            "id": i,
+            "resources": game.inventories[i],
+            "victory_points": points[i],
+            "longest_road": game.longest_road_holder == i,
+        }
+        for i in range(game.num_players)
+    ]
     return GameState(
         id=game_id,
         hexes=board["hexes"],
         vertices=board["vertices"],
         edges=board["edges"],
-        players=[{"id": i} for i in range(game.num_players)],
+        players=players,
         current_player=game.current_player,
+        phase=game.phase,
+        dice=list(game.dice) if game.dice is not None else None,
+        winner=game.winner,
     )

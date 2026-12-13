@@ -1,6 +1,6 @@
 """The game board, built from sets of hexes."""
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 
 from game.coordinates import ORIGIN, Cube, distance, neighbor, to_pixel
 from game.equivalence import quotient
@@ -99,18 +99,22 @@ class Board:
         numbers: Mapping[Cube, int] | None = None,
         settlements: Mapping[Cube, int] | None = None,
         roads: Mapping[Edge, int] | None = None,
+        cities: Collection[Cube] | None = None,
     ) -> dict[str, list[dict[str, object]]]:
         """The board in the shape of the JSON contract: "hexes", "vertices" and "edges".
 
         resources and numbers give each hex its terrain and token; a hex with no
         resource is "desert" (until resources.py deals the terrain). settlements
         maps a vertex to the player that owns it, and roads maps an edge to the
-        player that built it; an edge with no road has owner None.
+        player that built it; an edge with no road has owner None. cities holds
+        the vertices upgraded to a city, so the building of a vertex is None,
+        "settlement" or "city".
         """
         resources = resources or {}
         numbers = numbers or {}
         settlements = settlements or {}
         roads = roads or {}
+        cities = cities or set()
 
         hexes = []
         for h in self.hexes:
@@ -128,7 +132,16 @@ class Board:
             # v is the sum of its three hexes and to_pixel is linear, so
             # to_pixel(v) / 3 is the average of their centers: the corner.
             x, y = to_pixel(v)
-            vertices.append({"id": v.to_id(), "x": x / 3, "y": y / 3, "owner": settlements.get(v)})
+            building = (
+                "city" if v in cities else "settlement" if v in settlements else None
+            )
+            vertices.append({
+                "id": v.to_id(),
+                "x": x / 3,
+                "y": y / 3,
+                "owner": settlements.get(v),
+                "building": building,
+            })
 
         edges = []
         for edge in self.edges:
