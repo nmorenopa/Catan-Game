@@ -3,7 +3,7 @@ import math
 import pytest
 
 from api.schemas import GameState
-from game.board import Board
+from game.board import Board, edge_to_id
 from game.coordinates import DIRECTIONS, ORIGIN, Cube, to_pixel
 
 STANDARD = Board()
@@ -123,3 +123,13 @@ def test_buildings_and_roads_are_written():
     assert sum(b is not None for b in building.values()) == 2
     assert data["edges"][0]["owner"] == 1
     assert all(e["owner"] is None for e in data["edges"][1:])
+
+
+def test_edge_id_does_not_depend_on_the_order_of_the_pair():
+    a, b = sorted(next(iter(STANDARD.edges)))
+    assert edge_to_id(frozenset({a, b})) == edge_to_id(frozenset({b, a}))
+    assert edge_to_id(frozenset({a, b})) == f"{a.to_id()}|{b.to_id()}"
+
+
+def test_edge_ids_match_the_json_edges():
+    assert [edge_to_id(e) for e in STANDARD.edges] == [e["id"] for e in DATA["edges"]]

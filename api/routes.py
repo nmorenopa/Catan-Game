@@ -3,10 +3,11 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 
-from api.schemas import GameState, PlayerAction, PutCity, PutRoad, PutSettlement
-from game.board import Edge
+from api.schemas import GameState, LegalMoves, PlayerAction, PutCity, PutRoad, PutSettlement
+from game.board import Edge, edge_to_id
 from game.coordinates import Cube
 from game.game import Game, IllegalMove
+from game.legal import legal_moves
 
 router = APIRouter(prefix="/api", tags=["games"])
 
@@ -55,6 +56,17 @@ def create_game() -> GameState:
     games_store[game_id] = game
 
     return to_game_state(game_id, game)
+
+
+@router.get("/games/{game_id}/legal-moves", response_model=LegalMoves)
+def get_legal_moves(game_id: str, player: int) -> LegalMoves:
+    """What `player` can build right now; empty lists if it is not their turn."""
+    moves = legal_moves(find_game(game_id), player)
+    return LegalMoves(
+        settlements=[v.to_id() for v in moves.settlements],
+        roads=[edge_to_id(e) for e in moves.roads],
+        cities=[v.to_id() for v in moves.cities],
+    )
 
 
 @router.post("/games/{game_id}/settlements", response_model=GameState)

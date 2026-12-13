@@ -53,6 +53,12 @@ class GameState(BaseModel):
     winner: int | None
 
 
+class LegalMoves(BaseModel):  # body of GET /legal-moves
+    settlements: list[str]  # vertex ids
+    roads: list[str]  # edge ids "a|b"
+    cities: list[str]  # vertex ids
+
+
 class PlayerAction(BaseModel):  # body of /roll and /end-turn
     player: int
 
