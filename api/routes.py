@@ -6,6 +6,10 @@ from fastapi import APIRouter, HTTPException, status
 from api.schemas import (
     GameState,
     LegalMoves,
+    NetworkRequest,
+    NetworkResponse,
+    PathRequest,
+    PathResponse,
     PlayerAction,
     PutCity,
     PutRoad,
@@ -15,6 +19,7 @@ from api.schemas import (
 from game.board import Edge, edge_to_id
 from game.coordinates import Cube
 from game.game import Game, IllegalMove
+from game.graphs import cheapest_path, minimum_network
 from game.legal import legal_moves
 
 router = APIRouter(prefix="/api", tags=["games"])
@@ -22,8 +27,9 @@ router = APIRouter(prefix="/api", tags=["games"])
 # In-memory store: game id -> Game.
 games_store: dict[str, Game] = {}
 
-# Error format: GAME_NOT_FOUND, VERTEX_NOT_FOUND and EDGE_NOT_FOUND are a plain string in "detail";
-# an illegal move (IllegalMove) is a LIST of codes in "detail".
+# Error format: every 404 (GAME_NOT_FOUND, VERTEX_NOT_FOUND, EDGE_NOT_FOUND) is a plain
+# string in "detail"; every 400 is a LIST of codes in "detail": the codes of an illegal
+# move (IllegalMove), or ["NO_PATH"] from /path.
 
 
 def run_move(game_id: str, move: Callable[[Game], None], not_found: str | None = None) -> GameState:
@@ -125,6 +131,61 @@ def trade(game_id: str, body: Trade) -> GameState:
     return run_move(
         game_id,
         lambda game: game.trade(body.player, body.give, body.get),
+    )
+
+
+@router.post("/games/{game_id}/path", response_model=PathResponse)
+def find_path(game_id: str, body: PathRequest) -> PathResponse:
+    """A cheapest way for `player` to join `from` and `to` with roads (cheapest_path, M6).
+
+    A question, not a move: no turn or phase check, and the game does not change."""
+    game = find_game(game_id)
+    try:
+        found = cheapest_path(
+            game.board,
+            game.roads,
+            game.settlements,
+            body.player,
+            Cube.from_id(body.start),
+            Cube.from_id(body.end),
+        )
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="VERTEX_NOT_FOUND",
+        )
+
+    if found is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=["NO_PATH"],
+        )
+
+    vertices, cost = found
+    return PathResponse(
+        vertices=[v.to_id() for v in vertices],
+        cost=cost,
+    )
+
+
+@router.post("/games/{game_id}/network", response_model=NetworkResponse)
+def find_network(game_id: str, body: NetworkRequest) -> NetworkResponse:
+    """A light tree of the whole board that joins `vertices` (minimum_network, M7).
+
+    Every edge weighs 1, so cost is the number of edges. With unit weights the board is
+    connected, so minimum_network never returns None here."""
+    game = find_game(game_id)
+    try:
+        terminals = [Cube.from_id(v) for v in body.vertices]
+        tree, cost = minimum_network(game.board, terminals)
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="VERTEX_NOT_FOUND",
+        )
+    return NetworkResponse(
+        edges=sorted(edge_to_id(e) for e in tree),
+        cost=cost,
     )
 
 

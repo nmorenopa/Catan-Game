@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 ResourceName = Literal["brick", "lumber", "wool", "grain", "ore"]  # R, without the desert
 
@@ -84,3 +84,23 @@ class Trade(BaseModel):  # body of /trade: TRADE_RATE cards of `give` for 1 of `
     player: int
     give: ResourceName
     get: ResourceName
+
+
+class PathRequest(BaseModel):  # body of /path; "from" is a Python keyword, hence the aliases
+    player: int
+    start: str = Field(alias="from")  # vertex id
+    end: str = Field(alias="to")  # vertex id
+
+
+class PathResponse(BaseModel):  # answer of /path
+    vertices: list[str]  # vertex ids, in order from start to end
+    cost: int  # roads the player still has to build
+
+
+class NetworkRequest(BaseModel):  # body of /network
+    vertices: list[str]  # vertex ids to join; repeats are ignored
+
+
+class NetworkResponse(BaseModel):  # answer of /network
+    edges: list[str]  # edge ids "a|b", sorted
+    cost: int  # number of edges of the tree
