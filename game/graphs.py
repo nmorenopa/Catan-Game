@@ -4,6 +4,7 @@ A player's road network is the subgraph G_j = (V_j, E_j) of the board graph:
 E_j is the set of the player's roads and V_j is the set of their endpoints.
 """
 
+from collections import Counter
 from collections.abc import Callable, Collection, Hashable, Iterable, Mapping
 from typing import Generic, TypeVar
 
@@ -193,3 +194,132 @@ def cheapest_path(
     while path[-1] != start:
         path.append(previous[path[-1]])  # walk back up the shortest-path tree
     return tuple(reversed(path)), label[end]
+
+
+WeightedEdge = tuple[T, T, int]  # (u, v, w): the edge {u, v} with weight w
+
+
+def kruskal(vertices: Iterable[T], edges: Iterable[WeightedEdge[T]]) -> list[WeightedEdge[T]]:
+    """Kruskal's algorithm: a minimum spanning forest of the weighted graph (V, E).
+
+    Takes the edges from the lightest to the heaviest and keeps an edge when its
+    ends are still in different components, that is, when it closes no cycle
+    (checked with the union-find of M4). On a connected graph the result is a
+    minimum spanning tree, with |V| - 1 edges. Ties keep the order of `edges`.
+
+    Every end of an edge must be in `vertices`. Returns the chosen edges in the
+    order they were taken."""
+    forest: UnionFind[T] = UnionFind(vertices)
+    chosen: list[WeightedEdge[T]] = []
+    for u, v, w in sorted(edges, key=lambda edge: edge[2]):
+        if forest.union(u, v):  # False if u and v were already joined: a cycle
+            chosen.append((u, v, w))
+    return chosen
+
+
+def prim(vertices: Iterable[T], edges: Iterable[WeightedEdge[T]]) -> list[WeightedEdge[T]]:
+    """Prim's algorithm: a minimum spanning forest of the weighted graph (V, E).
+
+    Grows a tree from one vertex: every step adds the lightest edge with exactly
+    one end in the tree. When no edge leaves the tree, its connected component
+    is spanned, and a new tree starts at the next vertex not yet reached. Ties
+    go to the vertex that comes first in `vertices`.
+
+    Every end of an edge must be in `vertices`. Returns the chosen edges in the
+    order they were added, each one as (vertex in the tree, new vertex, weight)."""
+    order = {v: i for i, v in enumerate(dict.fromkeys(vertices))}
+    adjacency: dict[T, list[tuple[T, int]]] = {v: [] for v in order}
+    for u, v, w in edges:
+        adjacency[u].append((v, w))
+        adjacency[v].append((u, w))
+
+    in_tree: set[T] = set()
+    # crossing[v]: the lightest edge seen so far that joins v, still outside, to the tree
+    crossing: dict[T, WeightedEdge[T]] = {}
+
+    def add_to_tree(u: T) -> None:
+        in_tree.add(u)
+        for v, w in adjacency[u]:
+            if v not in in_tree and (v not in crossing or w < crossing[v][2]):
+                crossing[v] = (u, v, w)
+
+    chosen: list[WeightedEdge[T]] = []
+    for root in order:
+        if root in in_tree:
+            continue
+        add_to_tree(root)  # a new tree: one for each connected component
+        while crossing:
+            v = min(crossing, key=lambda x: (crossing[x][2], order[x]))
+            chosen.append(crossing.pop(v))
+            add_to_tree(v)
+    return chosen
+
+
+def _unit_weight(u: Cube, v: Cube) -> int:
+    """Every edge weighs 1, so the weight of a tree is its number of edges."""
+    return 1
+
+
+def minimum_network(
+    board: Board,
+    terminals: Iterable[Cube],
+    weight: Callable[[Cube, Cube], int | None] = _unit_weight,
+) -> tuple[frozenset[Edge], int] | None:
+    """A light tree of the board that joins every vertex of `terminals`: an
+    approximation of the Steiner tree through the metric closure (Kou, Markowsky
+    and Berman). Weights w(u, v) >= 0, or None if the edge cannot be used.
+
+    1. Metric closure: the complete graph on the terminals where the edge {a, b}
+       weighs d(a, b), the weight of a cheapest path (one Dijkstra per terminal).
+    2. A minimum spanning tree of the closure (Prim, which suits a complete graph).
+    3. Each edge {a, b} of that tree becomes a cheapest path from a to b.
+    4. A minimum spanning tree of the subgraph made by those paths (Kruskal),
+       which drops the cycles left where two paths meet.
+    5. Leaves that are not terminals are removed, one at a time.
+
+    The weight of the result is at most 2(1 - 1/k) times the weight of a
+    lightest tree that joins the k terminals. With the default weight every edge
+    weighs 1, so the weight is the number of edges of the tree.
+
+    Returns (the edges of the tree, its weight), or None if two terminals are
+    not connected. Raises ValueError if a terminal is not a vertex of the board."""
+    terminals = sorted(set(terminals))
+    searches = {t: dijkstra(board, weight, t) for t in terminals}
+
+    closure: list[WeightedEdge[Cube]] = []
+    for i, a in enumerate(terminals):
+        label, _ = searches[a]
+        for b in terminals[i + 1 :]:
+            if b not in label:
+                return None
+            closure.append((a, b, label[b]))
+
+    paths: set[Edge] = set()
+    for a, b, _ in prim(terminals, closure):
+        previous = searches[a][1]  # the shortest-path tree of a
+        v = b
+        while v != a:
+            paths.add(frozenset({v, previous[v]}))
+            v = previous[v]
+
+    edges = [(u, v, weight(u, v)) for u, v in sorted(sorted(edge) for edge in paths)]
+    vertices = {v for edge in paths for v in edge}
+    tree = {frozenset({u, v}) for u, v, _ in kruskal(vertices, edges)}
+    _prune_leaves(tree, keep=terminals)
+    return frozenset(tree), sum(w for u, v, w in edges if frozenset({u, v}) in tree)
+
+
+def _prune_leaves(tree: set[Edge], keep: Collection[Cube]) -> None:
+    """Remove from the tree, one at a time, the leaves (degree 1) not in `keep`."""
+    degree = Counter(v for edge in tree for v in edge)
+    leaves = [v for v, d in degree.items() if d == 1 and v not in keep]
+    while leaves:
+        v = leaves.pop()
+        if degree[v] != 1:
+            continue  # no longer a leaf
+        (edge,) = (e for e in tree if v in e)
+        tree.remove(edge)
+        (u,) = edge - {v}
+        degree[u] -= 1
+        if degree[u] == 1 and u not in keep:
+            leaves.append(u)

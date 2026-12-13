@@ -96,6 +96,28 @@ def test_board_graph_is_connected():
     assert nx.is_connected(graph)
 
 
+@pytest.mark.parametrize("n", range(5))
+def test_euler_formula(n):
+    # The board is drawn in the plane without crossings; its faces are the
+    # hexes and the outer face, so V - E + F = 2 with F = |H_n| + 1.
+    board = Board(n)
+    graph = nx.Graph(tuple(e) for e in board.edges)
+    assert nx.check_planarity(graph)[0] and nx.is_connected(graph)
+    assert len(board.vertices) - len(board.edges) + (len(board.hexes) + 1) == 2
+
+
+def test_independence_number_of_the_standard_board_is_27():
+    # Type A vertices (every coordinate = 2 mod 3) and type B (= 1 mod 3) are
+    # the two sides of a bipartition: every edge joins one of each, so the 27
+    # of type A are independent. A perfect matching (27 edges) allows at most
+    # one end of each edge in an independent set, so no set is larger.
+    graph = nx.Graph(tuple(e) for e in STANDARD.edges)
+    type_a = {v for v in STANDARD.vertices if v.q % 3 == 2}
+    assert len(type_a) == 27
+    assert all(len(edge & type_a) == 1 for edge in STANDARD.edges)
+    assert len(nx.max_weight_matching(graph, maxcardinality=True)) == 27
+
+
 def test_vertex_and_edge_order_is_fixed():
     assert Board().vertices == STANDARD.vertices
     assert Board().edges == STANDARD.edges
