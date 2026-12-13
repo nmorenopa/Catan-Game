@@ -70,7 +70,24 @@ def test_only_the_standard_board_can_be_dealt(radius):
 def test_the_deal_fits_the_json_contract():
     board = Board()
     data = board.to_dict(*deal(board, 2026))
-    game = {"id": "a1b2c3", **data, "players": [{"id": 0}, {"id": 1}], "current_player": 0}
+    players = [
+        {
+            "id": i,
+            "resources": {"brick": 0, "lumber": 0, "wool": 0, "grain": 0, "ore": 0},
+            "victory_points": 0,
+            "longest_road": False,
+        }
+        for i in range(2)
+    ]
+    game = {
+        "id": "a1b2c3",
+        **data,
+        "players": players,
+        "current_player": 0,
+        "phase": "setup",
+        "dice": None,
+        "winner": None,
+    }
 
     state = GameState.model_validate(game)
 

@@ -11,8 +11,19 @@ class Hexagon(BaseModel):
     y: float
 
 
+class Resources(BaseModel):
+    brick: int
+    lumber: int
+    wool: int
+    grain: int
+    ore: int
+
+
 class Player(BaseModel):
     id: int
+    resources: Resources
+    victory_points: int
+    longest_road: bool  # True = holds the longest road bonus
 
 
 class Vertex(BaseModel):
@@ -20,6 +31,7 @@ class Vertex(BaseModel):
     x: float
     y: float
     owner: int | None
+    building: Literal["settlement", "city"] | None
 
 
 class Edge(BaseModel):
@@ -36,6 +48,18 @@ class GameState(BaseModel):
     edges: list[Edge]
     players: list[Player]
     current_player: int | None  # None only once the game is finished
+    phase: Literal["setup", "roll", "build", "finished"]
+    dice: list[int] | None  # [d1, d2] after rolling, None before
+    winner: int | None
+
+
+class PlayerAction(BaseModel):  # body of /roll and /end-turn
+    player: int
+
+
+class PutCity(BaseModel):
+    player: int
+    vertex: str
 
 
 class PutSettlement(BaseModel):
