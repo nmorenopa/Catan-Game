@@ -3,7 +3,15 @@ from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 
-from api.schemas import GameState, LegalMoves, PlayerAction, PutCity, PutRoad, PutSettlement
+from api.schemas import (
+    GameState,
+    LegalMoves,
+    PlayerAction,
+    PutCity,
+    PutRoad,
+    PutSettlement,
+    Trade,
+)
 from game.board import Edge, edge_to_id
 from game.coordinates import Cube
 from game.game import Game, IllegalMove
@@ -109,6 +117,14 @@ def end_turn(game_id: str, body: PlayerAction) -> GameState:
     return run_move(
         game_id,
         lambda game: game.end_turn(body.player),
+    )
+
+
+@router.post("/games/{game_id}/trade", response_model=GameState)
+def trade(game_id: str, body: Trade) -> GameState:
+    return run_move(
+        game_id,
+        lambda game: game.trade(body.player, body.give, body.get),
     )
 
 

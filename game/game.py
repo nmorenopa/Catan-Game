@@ -3,7 +3,18 @@ import secrets
 
 from game.board import Board, Edge
 from game.coordinates import Cube
-from game.costs import CITY, COSTS, ROAD, SETTLEMENT, empty_inventory, pay, receive
+from game.costs import (
+    CITY,
+    COSTS,
+    RESOURCES,
+    ROAD,
+    SETTLEMENT,
+    TRADE_RATE,
+    bank_trade,
+    empty_inventory,
+    pay,
+    receive,
+)
 from game.dice import hexes_by_number
 from game.resources import deal
 from game.rules import validate_city, validate_cost, validate_road, validate_settlement
@@ -13,6 +24,7 @@ from game.scoring import longest_road_holder, road_lengths, scores, winner
 NOT_YOUR_TURN = "NOT_YOUR_TURN"
 WRONG_PHASE = "WRONG_PHASE"
 GAME_OVER = "GAME_OVER"
+SAME_RESOURCE = "SAME_RESOURCE"
 
 # Phases
 SETUP = "setup"
@@ -160,6 +172,23 @@ class Game:
         self.cities.add(vertex)  # the owner in self.settlements stays the same
         self.inventories[player] = pay(self.inventories[player], COSTS[CITY])
         self.check_winner()
+
+    def trade(self, player: int, give: str, get: str) -> None:
+        """Trade TRADE_RATE cards of `give` for 1 card of `get` with the bank (only in build).
+
+        Raises ValueError if give or get is not a resource of R."""
+        self._require(player, BUILD)
+        if give not in RESOURCES or get not in RESOURCES:
+            raise ValueError(f"cannot trade {give!r} for {get!r}: both must be in {RESOURCES}")
+
+        errors = []
+        if give == get:
+            errors.append(SAME_RESOURCE)
+        errors += validate_cost(self.inventories[player], {give: TRADE_RATE})
+        if errors:
+            raise IllegalMove(errors)
+
+        self.inventories[player] = bank_trade(self.inventories[player], give, get)
 
     def place_road(self, player: int, edge: Edge) -> None:
         """Place a road: free beside the new settlement in setup, paying its cost in build.

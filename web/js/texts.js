@@ -88,6 +88,7 @@ const TEXTS = {
     GAME_OVER: "La partida ya terminó.",
     NO_PATH: "No hay camino entre esas dos intersecciones.",
     EDGE_NOT_FOUND: "Ese borde no existe en el tablero.",
+    SAME_RESOURCE: "No puedes cambiar un recurso por el mismo recurso.",
     NETWORK_ERROR: "No hay conexión con el servidor. Revisa que esté encendido e inténtalo de nuevo.",
     UNKNOWN_ERROR: "Algo salió mal. Inténtalo de nuevo.",
   },

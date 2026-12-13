@@ -25,6 +25,8 @@ COSTS: dict[str, dict[str, int]] = {
     CITY: {ORE: 3, GRAIN: 2},
 }
 
+TRADE_RATE = 4  # cards of one resource the bank asks for one card of another
+
 
 def empty_inventory() -> dict[str, int]:
     """The zero function I(r) = 0 for every r in R."""
@@ -56,3 +58,13 @@ def receive(inventory: Mapping[str, int], gains: Mapping[str, int]) -> dict[str,
     for r, amount in gains.items():
         result[r] = result.get(r, 0) + amount
     return result
+
+
+def bank_trade(inventory: Mapping[str, int], give: str, get: str) -> dict[str, int]:
+    """Bank trade 4:1 as composition of pointwise operations on functions R -> N:
+    I' = (I - c) + g with c = {give: TRADE_RATE} and g = {get: 1}.
+
+    Raises ValueError if not can_afford(inventory, c), as pay does."""
+    cost = {give: TRADE_RATE}
+    gain = {get: 1}
+    return receive(pay(inventory, cost), gain)
