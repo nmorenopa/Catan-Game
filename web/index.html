@@ -11,10 +11,10 @@
   <link rel="preload" href="fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin>
   <!-- The ?v= number keeps a browser from mixing old and new files from its cache: raise it
        in every link and script here whenever a file of css/ or js/ changes. -->
-  <link rel="stylesheet" href="css/styles.css?v=3">
-  <link rel="stylesheet" href="css/loader.css?v=3">
+  <link rel="stylesheet" href="css/styles.css?v=4">
+  <link rel="stylesheet" href="css/loader.css?v=4">
   <!-- The texts load first: the loading screen already needs them. -->
-  <script src="js/texts.js?v=3"></script>
+  <script src="js/texts.js?v=4"></script>
 </head>
 <body>
   <!--
@@ -258,7 +258,7 @@
     <p id="loader-status" class="visually-hidden" role="status"></p>
   </div>
   <!-- Runs right away, so the screen is up before the rest of the page is read. -->
-  <script src="js/loader.js?v=3"></script>
+  <script src="js/loader.js?v=4"></script>
 
   <div class="app">
     <!--
@@ -268,12 +268,14 @@
       On narrow screens the panel is split around the board (see styles.css).
     -->
     <div class="panel">
-      <header class="app-header">
-        <h1 class="app-title"></h1>
-      </header>
+      <div class="masthead">
+        <header class="app-header">
+          <h1 class="app-title"></h1>
+        </header>
 
-      <div class="toolbar">
-        <button id="new-game-btn" class="btn" type="button"></button>
+        <div class="toolbar">
+          <button id="new-game-btn" class="btn" type="button"></button>
+        </div>
       </div>
 
       <div class="status">
@@ -293,6 +295,14 @@
             <p id="current-player" class="turn-player" hidden></p>
             <p id="phase" class="turn-phase" hidden></p>
           </div>
+        </div>
+        <!-- The action bar (B8). main.js sends the moves; actions.js enables the buttons. -->
+        <div id="actions" class="actions" role="group">
+          <button type="button" class="btn action action-roll" data-action="roll" disabled></button>
+          <button type="button" class="btn action action-end" data-action="endTurn" disabled></button>
+          <button type="button" class="btn action action-build" data-action="settlement" aria-pressed="false" disabled></button>
+          <button type="button" class="btn action action-build" data-action="road" aria-pressed="false" disabled></button>
+          <button type="button" class="btn action action-build" data-action="city" aria-pressed="false" disabled></button>
         </div>
         <p id="dice" class="dice" hidden></p>
         <div id="players" class="players"></div>
@@ -314,12 +324,13 @@
     </main>
   </div>
 
-  <script src="js/api.js?v=3"></script>
-  <script src="js/sample-game.js?v=3"></script>
-  <script src="js/board.js?v=3"></script>
-  <script src="js/panel.js?v=3"></script>
-  <script src="js/state-diff.js?v=3"></script>
-  <script src="js/motion.js?v=3"></script>
-  <script src="js/main.js?v=3"></script>
+  <script src="js/api.js?v=4"></script>
+  <script src="js/sample-game.js?v=4"></script>
+  <script src="js/board.js?v=4"></script>
+  <script src="js/panel.js?v=4"></script>
+  <script src="js/actions.js?v=4"></script>
+  <script src="js/state-diff.js?v=4"></script>
+  <script src="js/motion.js?v=4"></script>
+  <script src="js/main.js?v=4"></script>
 </body>
 </html>

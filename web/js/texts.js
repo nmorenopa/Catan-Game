@@ -11,7 +11,7 @@ const TEXTS = {
   boardLabel: "Tablero",
   sampleNotice: "Este es un tablero de ejemplo. Pulsa «Nueva partida» para empezar.",
   createGameFirst: "Primero crea una partida con «Nueva partida».",
-  noActiveTurn: "No hay un turno activo.", // current_player is null and the game is not finished
+  chooseAction: "Elige primero una acción en la barra.", // a click on the board with no build mode
   turn: (playerName) => `Turno del ${playerName}`,
   winner: (playerName) => `¡Ganó el ${playerName}!`,
 
@@ -35,6 +35,23 @@ const TEXTS = {
     city: "Ciudad",
   },
   road: "Carretera",
+
+  // The action bar (B8), by the name of each action.
+  actionsLabel: "Acciones",
+  actions: {
+    roll: "Tirar dados",
+    settlement: "Poblado",
+    road: "Carretera",
+    city: "Ciudad",
+    endTurn: "Terminar turno",
+  },
+  // Help of the build buttons: what each piece costs (game/costs.py charges it).
+  costs: {
+    settlement: "Cuesta 1 ladrillo + 1 madera + 1 lana + 1 trigo.",
+    road: "Cuesta 1 ladrillo + 1 madera.",
+    city: "Cuesta 3 mineral + 2 trigo.",
+  },
+  freeInSetup: "Gratis en la colocación inicial.",
 
   // Labels of the player panel.
   resourcesTitle: "Recursos",
@@ -63,7 +80,7 @@ const TEXTS = {
     NOT_YOUR_TURN: "No es tu turno.",
     VERTEX_NOT_FOUND: "Esa intersección no existe en el tablero.",
     GAME_NOT_FOUND: "No se encontró la partida. Crea una nueva.",
-    WRONG_PHASE: "Eso no se puede hacer en esta fase del juego (por ejemplo, construir antes de tirar los dados).",
+    WRONG_PHASE: "Esa acción no corresponde a este momento del turno.",
     NOT_CONNECTED: "Debe tocar una de tus carreteras o uno de tus poblados.",
     NOT_ENOUGH_RESOURCES: "No tienes recursos suficientes para pagarlo.",
     EDGE_OCCUPIED: "Ya hay una carretera en ese borde.",

@@ -30,6 +30,8 @@ const ROAD_DEPTH = 0.05;
 const ROAD_CORNER = 0.04;
 const ROAD_SHADOW = { x: 0.04, y: 0.08 };
 const PIECE_HIT_RADIUS = 0.32; // click area of a building
+const EDGE_HIT_WIDTH = 0.4; // click area of an edge, twice the width of the line that shows
+const EDGE_HIT_TRIM = 0.15; // left out at each end, so it does not reach into the next edges
 
 // The resources that have a texture and an icon in the sprite.
 const TILE_ART = new Set(["brick", "lumber", "wool", "grain", "ore", "desert"]);
@@ -88,6 +90,9 @@ function renderBoard(game) {
       shore.append(svgElement("polygon", { points: pointList(corners) }));
     }
     const tile = drawHex(hex, corners, center);
+    if (Number.isInteger(hex.number)) {
+      tile.face.dataset.number = String(hex.number); // motion.js lights the tiles of a roll
+    }
     const parts = [tile.shadow, tile.side, tile.face];
     if (Number.isInteger(hex.number)) {
       const token = drawToken(hex.number, center);
@@ -204,21 +209,28 @@ function drawHex(hex, corners, center) {
   if (hasArt) {
     face.append(drawTileIcon(hex.resource, center, Number.isInteger(hex.number)));
   }
+  // Invisible until the dice add up to the number of this hex.
+  face.append(svgElement("polygon", { class: "tile-glow", points: pointList(insetCorners(corners, center)) }));
   return { shadow, side, face };
 }
 
 /** Two lines just inside the edge of the tile: light where the light hits it, dark opposite. */
 function drawBevel(corners, center) {
-  const [upperLeft, top, upperRight, lowerRight, bottom, lowerLeft] = corners.map((corner) => ({
-    x: center.x + (corner.x - center.x) * TILE_INSET,
-    y: center.y + (corner.y - center.y) * TILE_INSET,
-  }));
+  const [upperLeft, top, upperRight, lowerRight, bottom, lowerLeft] = insetCorners(corners, center);
   const bevel = svgElement("g", { class: "tile-bevel" });
   bevel.append(
     svgElement("polyline", { class: "bevel-light", points: pointList([lowerLeft, upperLeft, top, upperRight]) }),
     svgElement("polyline", { class: "bevel-dark", points: pointList([upperRight, lowerRight, bottom, lowerLeft]) }),
   );
   return bevel;
+}
+
+/** The corners pulled a little towards the centre, so what is drawn on them stays inside the tile. */
+function insetCorners(corners, center) {
+  return corners.map((corner) => ({
+    x: center.x + (corner.x - center.x) * TILE_INSET,
+    y: center.y + (corner.y - center.y) * TILE_INSET,
+  }));
 }
 
 /** The icon of the resource: above the token, or big and centred where there is no token. */
@@ -266,28 +278,41 @@ function drawPips(count, x, y) {
 }
 
 /**
- * Without an owner, a line that is only there to be pointed at (B9 will make it clickable).
- * With one, a road: a wooden stick in the colour of the player, with a shadow and a side.
- * Both carry `edge` and `data-edge-id`.
+ * A group with a wide invisible line, which takes the clicks and the pointer, and over it
+ * what the player sees. Without an owner that is a line shown only under the pointer; with
+ * one, a road: a wooden stick in the colour of the player, with a shadow and a side.
+ * The group carries `edge` and `data-edge-id`.
  */
 function drawEdge(edge, from, to) {
-  if (edge.owner === null || edge.owner === undefined) {
-    return svgElement("line", {
-      class: "edge",
-      x1: round(from.x),
-      y1: round(from.y),
-      x2: round(to.x),
-      y2: round(to.y),
-      "data-edge-id": edge.id,
-    });
-  }
-  const angle = round((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI);
-  const road = svgElement("g", {
-    class: `edge owned player-${edge.owner}`,
-    transform: `translate(${round((from.x + to.x) / 2)} ${round((from.y + to.y) / 2)})`,
+  const middle = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  const isFree = edge.owner === null || edge.owner === undefined;
+  const group = svgElement("g", {
+    class: isFree ? "edge" : `edge owned player-${edge.owner}`,
+    transform: `translate(${round(middle.x)} ${round(middle.y)})`,
     "data-edge-id": edge.id,
   });
-  road.style.setProperty("--player-color", `var(--color-player-${edge.owner})`);
+  // A line along the edge, in the coordinates of the group, without `trim` at each end.
+  const line = (className, trim) => {
+    const length = Math.hypot(to.x - from.x, to.y - from.y);
+    const half = length > 0 ? 0.5 - trim / length : 0;
+    return svgElement("line", {
+      class: className,
+      x1: round((from.x - to.x) * half),
+      y1: round((from.y - to.y) * half),
+      x2: round((to.x - from.x) * half),
+      y2: round((to.y - from.y) * half),
+    });
+  };
+  const hit = line("edge-hit", EDGE_HIT_TRIM);
+  hit.setAttribute("stroke-width", EDGE_HIT_WIDTH);
+  group.append(hit);
+  if (isFree) {
+    group.append(line("edge-line", 0));
+    return group;
+  }
+
+  const angle = round((Math.atan2(to.y - from.y, to.x - from.x) * 180) / Math.PI);
+  group.style.setProperty("--player-color", `var(--color-player-${edge.owner})`);
   // The three layers are the same stick, moved on screen (down, not along the road).
   const stick = (className, dx, dy) =>
     svgElement("rect", {
@@ -299,12 +324,12 @@ function drawEdge(edge, from, to) {
       rx: ROAD_CORNER,
       transform: `translate(${dx} ${dy}) rotate(${angle})`,
     });
-  road.append(
+  group.append(
     stick("road-shadow", ROAD_SHADOW.x, ROAD_SHADOW.y),
     stick("road-side", 0, ROAD_DEPTH),
     stick("road-top", 0, 0),
   );
-  return road;
+  return group;
 }
 
 /**
