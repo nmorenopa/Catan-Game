@@ -1,0 +1,216 @@
+/*
+  The loading screen (stage 5). Its own file, linked in <head> after styles.css, whose tokens
+  it uses (colours, type, durations, --z-loader). Like the rest, only transform and opacity
+  move, and prefers-reduced-motion turns every movement into a plain fade.
+*/
+
+.loader {
+  --on-charcoal-muted: #bcb7b0; /* warm grey, 7:1 or more even where the charcoal is lightest */
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-loader);
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: var(--s-4);
+  padding: var(--space);
+  /* The same table as the game: its own copy of the grain, since it covers the body's. */
+  background-color: var(--color-table, #1f1d1b); /* never see-through, whatever else loaded */
+  background-image:
+    var(--grain-table),
+    radial-gradient(120% 90% at 50% 38%, var(--color-table-light) 0%, var(--color-table) 52%, var(--color-table-deep) 100%);
+  background-size: 160px 160px, auto;
+  cursor: pointer; /* a click anywhere goes on to the game */
+  touch-action: none; /* a swipe on it must not scroll the page hidden behind */
+}
+
+/* ---------- The island: one ring per thing loaded ---------- */
+.loader-island {
+  --tile-pace: 230ms; /* from one tile of the spiral to the next */
+  width: min(56vmin, 17rem);
+  height: auto;
+  overflow: visible; /* the tiles come down from just above their places */
+}
+
+.loader-side {
+  fill: var(--color-shadow); /* the thickness of the cardboard */
+}
+
+.loader-face {
+  stroke: rgb(255 255 255 / 0.32);
+  stroke-width: 0.06;
+  stroke-linejoin: round;
+}
+
+.t-brick { fill: var(--color-brick); }
+.t-lumber { fill: var(--color-lumber); }
+.t-wool { fill: var(--color-wool); }
+.t-grain { fill: var(--color-grain); }
+.t-ore { fill: var(--color-ore); }
+.t-desert { fill: var(--color-desert); }
+
+.loader-tile {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+/*
+  loader.js adds step-1, step-2 and step-3 as the things it waits for get ready (styles,
+  fonts and the first board; without a server, the game in Python as well), and each one
+  lays the next ring: the island is the progress. The tiles go round like a spiral, one every
+  --tile-pace, slow enough to watch: --ring-wait (set by loader.js) waits for the last tile
+  of the ring inside, --i is the place in the ring. When everything is ready at once, the
+  last tile, the 19th, lands at 18 x 230 + 360 = 4500 ms.
+*/
+.step-1 .ring-0,
+.step-2 .ring-1,
+.step-3 .ring-2 {
+  animation: loader-lay var(--dur-mid) var(--ease-out) forwards;
+  animation-delay: calc(var(--ring-wait, 0ms) + var(--i, 0) * var(--tile-pace));
+}
+
+/* ---------- Title and skip ---------- */
+.loader-title {
+  margin: 0;
+  color: var(--color-paper);
+  font-family: var(--font-display);
+  font-size: clamp(2.75rem, 2rem + 4vw, 4.5rem);
+  font-weight: 700;
+  line-height: 0.95;
+  animation: loader-title var(--dur-mid) var(--ease-out) backwards;
+}
+
+.loader-skip {
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--on-charcoal-muted);
+  font: 500 var(--text-sm)/1.2 var(--font-ui);
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+  cursor: pointer;
+  animation: loader-fade var(--dur-base) var(--ease-out) var(--dur-mid) backwards; /* after the island and title */
+}
+
+.loader-skip:hover {
+  color: var(--color-paper);
+}
+
+.loader-skip:focus-visible {
+  outline: 3px solid var(--color-amber);
+  outline-offset: 2px;
+}
+
+/*
+  ---------- Without a server: the game in Python loads (pyodide.js) ----------
+  The status line says the step that runs, and breathes so that a long download does not
+  look frozen; the hint to click waits for the end. If it fails, the error of the game (the
+  same red note as in the panel) and a key to try again take the place of both.
+*/
+.loader.is-working {
+  cursor: progress;
+}
+
+.loader.has-failed {
+  cursor: default;
+}
+
+/* The island stops where it was, dimmed: it will not grow any more. */
+.loader.has-failed .loader-island {
+  opacity: 0.4;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.loader-status {
+  margin: 0;
+  color: var(--on-charcoal-muted);
+  font: 500 var(--text-sm)/1.2 var(--font-ui);
+  text-align: center;
+  animation: loader-breathe 1.6s var(--ease-in-out) infinite alternate;
+}
+
+.loader-status:empty {
+  display: none;
+}
+
+.loader-problem {
+  display: grid;
+  justify-items: center;
+  gap: var(--s-4);
+  max-width: 26rem;
+  cursor: default;
+}
+
+.loader-problem[hidden] {
+  display: none;
+}
+
+/* At its faintest the line is still 5:1 on the lightest charcoal. */
+@keyframes loader-breathe {
+  from { opacity: 1; }
+  to { opacity: 0.75; }
+}
+
+/* ---------- Leaving: the island grows into the board that makes its entrance ---------- */
+.loader.is-leaving {
+  pointer-events: none;
+  animation: loader-out var(--dur-base) var(--ease-in-out) forwards;
+}
+
+.loader.is-leaving .loader-island {
+  animation: loader-zoom var(--dur-base) var(--ease-in-out) forwards;
+}
+
+@keyframes loader-lay {
+  from {
+    opacity: 0;
+    transform: translateY(-0.7px) scale(0.6); /* user units of the island: most of a tile */
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes loader-title {
+  from {
+    opacity: 0;
+    transform: translateY(0.375rem);
+  }
+}
+
+@keyframes loader-out {
+  to { opacity: 0; }
+}
+
+@keyframes loader-zoom {
+  to { transform: scale(1.14); }
+}
+
+@keyframes loader-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Reduced motion: the rings and the title fade in, and nothing grows on the way out. */
+@media (prefers-reduced-motion: reduce) {
+  .step-1 .ring-0,
+  .step-2 .ring-1,
+  .step-3 .ring-2 {
+    animation: loader-fade var(--dur-base) var(--ease-out) forwards;
+  }
+
+  .loader-title {
+    animation-name: loader-fade;
+  }
+
+  .loader-status {
+    animation: none;
+  }
+
+  .loader.is-leaving .loader-island {
+    animation: none;
+  }
+}
